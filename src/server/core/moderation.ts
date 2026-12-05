@@ -342,7 +342,7 @@ export function normalizeWikiPath(input: string): string {
     path = path.replace(/^\/?wiki\//i, "");
 
     // Remove leading and trailing slashes.
-    path = path.replace(/^\/+|\/+$/g, "");
+    path = path.replace(/^\/+$/g, "");
 
     return path;
 }

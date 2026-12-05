@@ -66,7 +66,8 @@ NOTE: If you remove the app from your subreddit, it will delete all user specifi
 
 # Latest Changes
 ## 31.7.10
-* Change "Super Awarders" to be called "Legends"
+* Add guardians and legends to the available labels
+* Users who receive "Legend Threshold" amount of awards become a legend and get a special flair
 * Make custom leaderboard post fully interactable on all devices (previous was too large to fit)
 * Slightly modify colors on custom leaderboard post
 ## 31.7.9

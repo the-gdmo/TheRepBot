@@ -270,7 +270,6 @@ async function scheduleNextAdhocCleanup(): Promise<void> {
         nextAdhocTime < nextScheduledTime - 5 * 60 * 1000;
 
     if (!shouldScheduleAdhoc) {
-        logger.info("Regular cleanup is scheduled soon enough");
         return;
     }
 

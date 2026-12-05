@@ -224,6 +224,12 @@
                 "type": "group",
                 "label": "Core Point System",
                 "fields": {
+                    "commentOnModSuperAwarderLegendOrGuardianReply": {
+                        "type": "boolean",
+                        "label": "Comment on Moderator, Super Awarder, Legend, or Guardian Replies?",
+                        "helpText": "Creates or updates a comment by RepBot on the OP's post when a Moderator, Super Awarder, Legend, or Guardian comments on it, notifying them of the comment",
+                        "defaultValue": true
+                    },
                     "accessControl": {
                         "type": "select",
                         "label": "Who can award points?",
@@ -312,6 +318,99 @@
                     }
                 }
             },
+            "group_superAwarderSettings": {
+                "type": "group",
+                "label": "Super Awarder Settings",
+                "fields": {
+                    "superAwarderThreshold": {
+                        "type": "number",
+                        "label": "Super Awarder Threshold",
+                        "helpText": "Number of points a user must award to be considered a super awarder. Set to 0 to disable",
+                        "defaultValue": 750
+                    },
+                    "superAwarderFlairText": {
+                        "type": "string",
+                        "label": "Super Awarder Flair Text",
+                        "helpText": "Placeholders Supported: total, symbol, place",
+                        "validationEndpoint": "/internal/validators/string-or-paragraph-field-contains-text",
+                        "defaultValue": "Super Awarder | #{place} | {total}{symbol}"
+                    },
+                    "superAwarderCSSClass": {
+                        "type": "string",
+                        "label": "Super Awarder CSS Class",
+                        "helpText": "Optional. Please choose either a CSS class or flair template, not both"
+                    },
+                    "superAwarderFlairTemplate": {
+                        "type": "string",
+                        "label": "Super Awarder Flair Template",
+                        "helpText": "Optional. Please choose either a CSS class or flair template, not both",
+                        "validationEndpoint": "/internal/validators/validate-flair-template-id"
+                    }
+                }
+            },
+            "group_guardianSettings": {
+                "type": "group",
+                "label": "Guardian Settings",
+                "fields": {
+                    "guardianThreshold": {
+                        "type": "number",
+                        "label": "Guardian Threshold",
+                        "helpText": "Number of points a user must receive to become a Guardian. Set to 0 to disable",
+                        "defaultValue": 2000
+                    },
+                    "guardianFlairText": {
+                        "type": "string",
+                        "label": "Guardian Flair Text",
+                        "helpText": "Placeholders Supported: total, symbol, place",
+                        "validationEndpoint": "/internal/validators/string-or-paragraph-field-contains-text",
+                        "defaultValue": "Guardian | #{place} | {total}{symbol}"
+                    },
+                    "guardianCSSClass": {
+                        "type": "string",
+                        "label": "Guardian CSS Class",
+                        "helpText": "Optional. Please choose either a CSS class or flair template, not both"
+                    },
+                    "guardianFlairTemplate": {
+                        "type": "string",
+                        "label": "Guardian Flair Template",
+                        "helpText": "Optional. Please choose either a CSS class or flair template, not both",
+                        "validationEndpoint": "/internal/validators/validate-flair-template-id"
+                    },
+                    "notifyOnGuardian": {
+                        "type": "select",
+                        "label": "Notify users when they become a Guardian",
+                        "defaultValue": "replybycomment",
+                        "options": [
+                            {
+                                "label": "No Notification",
+                                "value": "none"
+                            },
+                            {
+                                "label": "Send user a private message",
+                                "value": "replybypm"
+                            },
+                            {
+                                "label": "Reply as comment",
+                                "value": "replybycomment"
+                            }
+                        ],
+                        "validationEndpoint": "/internal/validators/select-field-has-option-chosen"
+                    },
+                    "guardianMessage": {
+                        "type": "paragraph",
+                        "label": "New Guardian Message (All placeholders allow single or double curly braces)",
+                        "helpText": "Message sent when a user becomes a Guardian. Placeholders Supported: awardee, threshold, name, subreddit",
+                        "validationEndpoint": "/internal/validators/string-or-paragraph-field-contains-text",
+                        "defaultValue": "Congratulations u/{awardee}! You've reached {threshold} {name}s and are now a Guardian on r/{subreddit}!"
+                    },
+                    "guardianApprovedUser": {
+                        "type": "boolean",
+                        "label": "Make Guardians approved users",
+                        "helpText": "Adds each Guardian as an approved user of the subreddit, which helps their posts and comments get past spam filters",
+                        "defaultValue": false
+                    }
+                }
+            },
             "group_legendSettings": {
                 "type": "group",
                 "label": "Legend Settings",
@@ -372,12 +471,6 @@
                         "label": "Make Legends approved users",
                         "helpText": "Adds each Legend as an approved user of the subreddit, which helps their posts and comments get past spam filters",
                         "defaultValue": false
-                    },
-                    "notifyOpOnLegendReply": {
-                        "type": "boolean",
-                        "label": "Tell the OP when a Legend comments on their post",
-                        "helpText": "Creates or updates a comment on the OP's post when a Legend comments on it, notifying them of the Legend's comment",
-                        "defaultValue": true
                     }
                 }
             },
@@ -926,8 +1019,8 @@
                     "leaderboardMode": {
                         "type": "select",
                         "label": "Leaderboard Wiki Permissions",
-                        "helpText": "Choose who can view the leaderboard wiki page. I currently cannot get this to work.",
-                        "defaultValue": "modonly",
+                        "helpText": "Choose who can view the leaderboard wiki page. This currently doesn't work as, for whatever reason, Reddit API doesn't allow the bot to set wiki permissions properly. If you want to change the permissions, please do so manually in your subreddit's wiki settings.",
+                        "defaultValue": "subredditpermissions",
                         "options": [
                             {
                                 "label": "Use Subreddit Wiki Permissions",

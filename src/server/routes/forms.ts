@@ -1,6 +1,6 @@
 import { Hono } from "hono";
-import type { JsonObject, UiResponse } from "@devvit/web/shared";
-import { reddit, redis, settings } from "@devvit/web/server";
+import type { JsonObject, T3, UiResponse } from "@devvit/web/shared";
+import { reddit, redis } from "@devvit/web/server";
 import { POINTS_STORE_KEY } from "../core/utils/redisKeys";
 import {
     createRequestContext,
@@ -10,6 +10,7 @@ import {
 import { logger } from "../core/utils/logger";
 import { manualSetPointsFormHandler } from "../core/utils/mod-utilities";
 import { FormOnSubmitEvent } from "../core/moderation";
+import { buildPinnedCommentTextOnLeaderboardPost } from "../core/utils/common-utilities";
 
 type CreatePostFormValues = {
     postTitle?: string;
@@ -19,7 +20,7 @@ type CreatePostFormValues = {
 };
 
 export interface CustomPostData {
-    postId: `t3_${string}`;
+    postId: T3;
 }
 
 export interface LeaderboardEntry {
@@ -87,7 +88,7 @@ forms.post("/create-post", async (c) => {
         });
 
         const newData: CustomPostData = {
-            postId: post.id as `t3_${string}`,
+            postId: post.id as T3,
         };
 
         // Store the new leaderboard post ID.
@@ -98,12 +99,7 @@ forms.post("/create-post", async (c) => {
             await post.sticky();
         }
 
-        const pointName = (await settings.get<string>("pointName")) ?? "point";
-
-        const commentText =
-            `This leaderboard displays all users ranked by their total ${pointName}s in this subreddit, from highest to lowest.\n\n` +
-            "It is updated periodically, but you can also refresh it manually by clicking the refresh button at the top of the leaderboard.\n\n" +
-            `[Mod info regarding the leaderboard](https://reddit.com/r/${subredditName}/wiki/therepbot/modinfo)`;
+        const commentText = await buildPinnedCommentTextOnLeaderboardPost(subredditName);
 
         // Add and distinguish the explanatory bot comment.
         const botComment = await reddit.submitComment({

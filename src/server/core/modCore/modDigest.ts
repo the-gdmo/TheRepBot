@@ -11,6 +11,7 @@ import type { Context } from "hono";
 import { logger } from "../utils/logger";
 
 import { DIGEST_PENDING_KEY, DIGEST_STATS_KEY } from "../utils/digest-stats";
+import { checkIfMethodShouldOccur } from "../..";
 
 const DIGEST_PREFIX = "repbot:modDigest";
 
@@ -98,6 +99,8 @@ function formatTopTen(entries: DigestEntry[]): string {
  */
 
 export async function modDigestJob(c: Context): Promise<Response> {
+    await checkIfMethodShouldOccur(c);
+
     const subredditName = context.subredditName;
     const subredditId = context.subredditId;
 

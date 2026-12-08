@@ -5,6 +5,7 @@ import { POINTS_STORE_KEY } from "../utils/redisKeys";
 import { getSubredditName, SafeWikiClient } from "../utils/utility";
 import { Context } from "hono";
 import { specialCharRegex } from "./constants";
+import { checkIfMethodShouldOccur } from "../..";
 
 export function capitalize(word: string): string {
     return word.charAt(0).toUpperCase() + word.slice(1);
@@ -2255,6 +2256,8 @@ export async function getCanonicalLeaderboardScores(
 
 // Figure out how to make this properly update page permissions
 export async function updateLeaderboard(c: Context): Promise<Response> {
+    await checkIfMethodShouldOccur(c);
+
     const startedAt = Date.now();
 
     let step = "initialization";
@@ -2427,7 +2430,10 @@ export async function updateLeaderboard(c: Context): Promise<Response> {
                 durationMs: Date.now() - startedAt,
             });
 
-            return c.json("Leaderboard mode is off — skipping update.", 200);
+            return c.json(
+                "Leaderboard mode is off — skipping update.",
+                200
+            );
         }
 
         // ---------------------------------------------------------
@@ -2921,6 +2927,8 @@ export function modInfoTemplate(subredditName: string): string {
 }
 
 export async function modInfoJob(c: Context): Promise<Response> {
+    await checkIfMethodShouldOccur(c);
+
     const subreddit = await reddit.getCurrentSubreddit();
     const subredditName = subreddit.name;
     const safeWiki = new SafeWikiClient(reddit);
@@ -2973,6 +2981,9 @@ export async function modInfoJob(c: Context): Promise<Response> {
             error: String(err),
         });
 
-        return c.json({ message: "Failed to update mod info wiki page" }, 500);
+        return c.json(
+            { message: "Failed to update mod info wiki page" },
+            500
+        );
     }
 }

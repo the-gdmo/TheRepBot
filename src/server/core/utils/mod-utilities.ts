@@ -1,6 +1,11 @@
 import { reddit, redis, scheduler, settings } from "@devvit/web/server";
 import type { Context, User } from "@devvit/web/server";
-import type { JsonObject, MenuItemRequest } from "@devvit/web/shared";
+import {
+    T1,
+    T3,
+    type JsonObject,
+    type MenuItemRequest,
+} from "@devvit/web/shared";
 
 import { showToast, showForm } from "../request-context";
 import { logger } from "./logger";
@@ -39,7 +44,7 @@ export async function handlePostRestrictionCheck(
         return;
     }
 
-    const post = await reddit.getPostById(event.targetId as `t3_${string}`);
+    const post = await reddit.getPostById(event.targetId as T3);
 
     if (!post?.authorName) {
         showToast(context, "Unable to determine post author");
@@ -120,14 +125,14 @@ export async function resolveMenuTargetUsername(
 
     if (event.location === "comment") {
         const comment = await reddit.getCommentById(
-            event.targetId as `t1_${string}`
+            event.targetId as T1
         );
 
         return comment?.authorName;
     }
 
     if (event.location === "post") {
-        const post = await reddit.getPostById(event.targetId as `t3_${string}`);
+        const post = await reddit.getPostById(event.targetId as T3);
 
         return post?.authorName;
     }
@@ -139,15 +144,13 @@ export async function resolveFormTargetUsername(
     context: Context
 ): Promise<string | undefined> {
     if (context.commentId) {
-        const comment = await reddit.getCommentById(
-            context.commentId as `t1_${string}`
-        );
+        const comment = await reddit.getCommentById(context.commentId as T1);
 
         return comment?.authorName;
     }
 
     if (context.postId) {
-        const post = await reddit.getPostById(context.postId as `t3_${string}`);
+        const post = await reddit.getPostById(context.postId as T3);
 
         return post?.authorName;
     }
@@ -342,20 +345,14 @@ export async function handleManualPointSetting(
         }
 
         if (!user) {
-            showToast(
-                context,
-                "Cannot set points. User may be shadowbanned"
-            );
+            showToast(context, "Cannot set points. User may be shadowbanned");
             return;
         }
 
         const currentScore = await getCurrentScore(user);
 
         if (!currentScore) {
-            showToast(
-                context,
-                "Unable to retrieve current score for user"
-            );
+            showToast(context, "Unable to retrieve current score for user");
             return;
         }
 
@@ -374,9 +371,7 @@ export async function handleManualPointSetting(
 
         showForm(context, manualSetPointsForm, { fields });
     } catch (error) {
-        logger.error(
-            `Error opening manual points form: ${error}`
-        );
+        logger.error(`Error opening manual points form: ${error}`);
         showToast(context, "Unable to open the manual points form");
     }
 }
@@ -497,7 +492,7 @@ export async function handleManualPostRestrictionRemoval(
         return;
     }
 
-    const post = await reddit.getPostById(event.targetId as `t3_${string}`);
+    const post = await reddit.getPostById(event.targetId as T3);
 
     if (!post?.authorName) {
         showToast(context, "Unable to determine post author");
@@ -568,7 +563,7 @@ export async function manualPostRestrictionRemovalHandler(
         return;
     }
 
-    const post = await reddit.getPostById(context.postId as `t3_${string}`);
+    const post = await reddit.getPostById(context.postId as T3);
 
     if (!post) {
         showToast(context, "Could not fetch post data");

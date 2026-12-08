@@ -133,6 +133,23 @@
     },
     "settings": {
         "subreddit": {
+            "group_modAndDeveloperSettings": {
+                "type": "group",
+                "label": "Moderator and Developer Settings",
+                "fields": {
+                    "enableBot": {
+                        "type": "boolean",
+                        "label": "Enable/Disable Bot",
+                        "defaultValue": true
+                    },
+                    "enableRedisStatistics": {
+                        "type": "boolean",
+                        "label": "Enable Redis Statistics",
+                        "helpText": "Do not enable unless you are the developer. This is for debugging purposes only.",
+                        "defaultValue": false
+                    }
+                }
+            },
             "group_postCreationRestrictions": {
                 "type": "group",
                 "label": "Post Creation Restrictions",
@@ -150,7 +167,7 @@
                         "helpText": "Decide whether or not point awarding is required for moderators as well",
                         "defaultValue": true
                     },
-                    "messageToRestrictedUsers": {
+                    "initialMessageToRestrictedUsers": {
                         "type": "paragraph",
                         "label": "Initial Post Restriction Message (All placeholders allow single or double curly braces)",
                         "helpText": "Sent on initial post. Required even if not used. Placeholders Supported: requirement, name, commandsWithOr, commandsWithAnd, markdownGuide, subreddit, helpPage, discord",

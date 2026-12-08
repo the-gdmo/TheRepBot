@@ -1,13 +1,23 @@
 import { Post, reddit, settings } from "@devvit/web/server";
 import { logger } from "../utils/logger";
+import { checkIfMethodShouldOccur } from "../..";
+import { Context } from "hono";
 
-export async function addPostOfTheMonthFlair(
-    _: unknown,
-): Promise<void> {
-    const settingEnablePostOfTheMonth = await settings.get("enablePostOfTheMonth");
-    const settingPostOfTheMonthFlairText = await settings.get("postOfTheMonthFlairText");
-    const settingPostOfTheMonthFlairCSSClass = await settings.get("postOfTheMonthFlairCSSClass");
-    const settingPostOfTheMonthFlairTemplate = await settings.get("postOfTheMonthFlairTemplate");
+export async function addPostOfTheMonthFlair(c: Context): Promise<void> {
+    await checkIfMethodShouldOccur(c);
+
+    const settingEnablePostOfTheMonth = await settings.get(
+        "enablePostOfTheMonth"
+    );
+    const settingPostOfTheMonthFlairText = await settings.get(
+        "postOfTheMonthFlairText"
+    );
+    const settingPostOfTheMonthFlairCSSClass = await settings.get(
+        "postOfTheMonthFlairCSSClass"
+    );
+    const settingPostOfTheMonthFlairTemplate = await settings.get(
+        "postOfTheMonthFlairTemplate"
+    );
 
     const enablePostOfTheMonth =
         (settingEnablePostOfTheMonth as boolean) ?? false;

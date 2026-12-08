@@ -11,6 +11,8 @@ import {
 
 import { logger } from "./logger";
 import { ensurePointsStoreIsSortedSet } from "../clientCore/leaderboard";
+import { checkIfMethodShouldOccur } from "../..";
+import { Context } from "hono";
 
 // -----------------------------------------------------------------------------
 // Configuration
@@ -340,7 +342,9 @@ async function userActive(username: string): Promise<boolean> {
 // Cleanup deleted accounts
 // -----------------------------------------------------------------------------
 
-export async function cleanupDeletedAccounts(_: unknown): Promise<void> {
+export async function cleanupDeletedAccounts(c: Context): Promise<void> {
+    await checkIfMethodShouldOccur(c);
+
     const now = Date.now();
 
     await ensureCleanupLogKey();

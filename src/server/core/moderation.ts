@@ -69,7 +69,7 @@ export async function handleCommentPin(
 
     try {
         const comment = await reddit.getCommentById(
-            event.targetId as `t1_${string}`
+            event.targetId as T1
         );
 
         if (!comment) {
@@ -162,7 +162,7 @@ export async function getAuthorFromTarget(
     }
 
     try {
-        const comment = await reddit.getCommentById(targetId as `t1_${string}`);
+        const comment = await reddit.getCommentById(targetId as T1);
         return comment?.authorName ?? null;
     } catch {
         // It may be a post ID instead.

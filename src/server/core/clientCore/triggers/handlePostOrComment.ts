@@ -11,6 +11,7 @@ import {
     OnCommentCreateRequest,
     OnCommentUpdateRequest,
     OnPostSubmitRequest,
+    T1,
     T3,
 } from "@devvit/web/shared";
 import {
@@ -86,6 +87,60 @@ export async function handleClientPostCreate(event: OnPostSubmitRequest) {
             "Content Create: PostCreate event missing post or author information",
             JSON.stringify(event)
         );
+        return;
+    }
+
+    const botIsEnabled = (await settings.get<boolean>("enableBot")) ?? true;
+    const enableRedisStatistics =
+        (await settings.get<boolean>("enableRedisStatistics")) ?? false;
+
+    if (!botIsEnabled && !enableRedisStatistics) {
+        logger.info(
+            "Bot and Redis statistics are disabled, skipping post creation handling."
+        );
+        return;
+    }
+
+    if (botIsEnabled && enableRedisStatistics) {
+        logger.error(
+            `Bot cannot be enabled and have Redis statistics enabled at the same time.`,
+            {},
+            context
+        );
+        return false;
+    }
+
+    if (enableRedisStatistics) {
+        const authorName = event.author.name;
+
+        let author: User | undefined;
+
+        try {
+            author = await reddit.getUserByUsername(authorName);
+        } catch {
+            author = undefined;
+        }
+
+        if (!author) {
+            logger.warn("❌ Could not fetch author object", { authorName });
+            return;
+        }
+
+        const restrictedUserKey = await getRestrictedKey(author);
+        const awardsRequiredKey = await getAwardsRequiredKey(author);
+        const lastValidPostKey = await getLastValidPostKey(author);
+        const lastValidPostTitleKey = await getLastValidPostTitleKey(author);
+
+        await redis.set(lastValidPostKey, event.post.permalink);
+        await redis.set(lastValidPostTitleKey, event.post.title);
+        await redis.set(restrictedUserKey, "1");
+        await redis.set(awardsRequiredKey, "0");
+
+        logger.info(`Set keys for redis tracking on new post`, {
+            author: authorName,
+            postId: event.post.id,
+            permalink: event.post.permalink,
+        });
         return;
     }
 
@@ -244,6 +299,27 @@ export async function handleClientCommentCreate(event: OnCommentCreateRequest) {
         return;
     }
 
+    const botIsEnabled = (await settings.get<boolean>("enableBot")) ?? true;
+    const enableRedisStatistics =
+        (await settings.get<boolean>("enableRedisStatistics")) ?? false;
+
+    if (!botIsEnabled && !enableRedisStatistics) {
+        logger.info(
+            "Bot and Redis statistics are disabled, skipping post creation handling."
+        );
+        return;
+    }
+
+    if (enableRedisStatistics) {
+        const handledKey = `commentCommandHandled:${event.comment.id}`;
+        await redis.set(handledKey, "1");
+        logger.info(`Marked comment as handled for Redis statistics tracking`, {
+            commentId: event.comment.id,
+            permalink: event.comment.permalink,
+        });
+        return;
+    }
+
     if (isSystemAccount(event.author.name)) return;
 
     const commentBody = event.comment.body ?? "";
@@ -345,6 +421,27 @@ export async function handleClientCommentCreate(event: OnCommentCreateRequest) {
 export async function handleClientCommentUpdate(event: OnCommentUpdateRequest) {
     if (!event.post || !event.author || !event.comment) {
         logger.warn("❌ Missing required event data", { event });
+        return;
+    }
+
+    const botIsEnabled = (await settings.get<boolean>("enableBot")) ?? true;
+    const enableRedisStatistics =
+        (await settings.get<boolean>("enableRedisStatistics")) ?? false;
+
+    if (!botIsEnabled && !enableRedisStatistics) {
+        logger.info(
+            "Bot and Redis statistics are disabled, skipping post creation handling."
+        );
+        return;
+    }
+
+    if (enableRedisStatistics) {
+        const handledKey = `commentCommandHandled:${event.comment.id}`;
+        await redis.set(handledKey, "1");
+        logger.info(`Marked comment as handled for Redis statistics`, {
+            commentId: event.comment.id,
+            permalink: event.comment.permalink,
+        });
         return;
     }
 
@@ -729,6 +826,36 @@ export async function executeUserCommand(
         return false;
     }
 
+    const botIsEnabled = (await settings.get<boolean>("enableBot")) ?? true;
+    const enableRedisStatistics =
+        (await settings.get<boolean>("enableRedisStatistics")) ?? false;
+
+    if (!botIsEnabled && !enableRedisStatistics) {
+        logger.info(
+            "Bot and Redis statistics are disabled, skipping post creation handling."
+        );
+        return false;
+    }
+
+    if (botIsEnabled && enableRedisStatistics) {
+        logger.error(
+            `Bot cannot be enabled and have Redis statistics enabled at the same time.`,
+            {},
+            context
+        );
+        return false;
+    }
+
+    if (enableRedisStatistics) {
+        const handledKey = `commentCommandHandled:${event.comment.id}`;
+        await redis.set(handledKey, "1");
+        logger.info(`Marked comment as handled for Redis statistics`, {
+            commentId: event.comment.id,
+            permalink: event.comment.permalink,
+        });
+        return false;
+    }
+
     const awarder = event.author.name;
     const recipient = parentComment.authorName;
     const pointName = (await settings.get<string>("pointName")) ?? "point";
@@ -1096,6 +1223,26 @@ export async function executeModCommand(
     trigger: string,
     commentTriggerContext: CommentTriggerContext
 ): Promise<boolean> {
+    const botIsEnabled = (await settings.get<boolean>("enableBot")) ?? true;
+    const enableRedisStatistics =
+        (await settings.get<boolean>("enableRedisStatistics")) ?? false;
+
+    if (!botIsEnabled && !enableRedisStatistics) {
+        logger.info(
+            "Bot and Redis statistics are disabled, skipping post creation handling."
+        );
+        return false;
+    }
+
+    if (botIsEnabled && enableRedisStatistics) {
+        logger.error(
+            `Bot cannot be enabled and have Redis statistics enabled at the same time.`,
+            {},
+            context
+        );
+        return false;
+    }
+
     if (!commentTriggerContext.isMod && !commentTriggerContext.isSuperUser) {
         await handleUnauthorizedModCommand(
             event,
@@ -1379,6 +1526,29 @@ export async function setUserScore(
     newScore: ScoreResult,
     countsAsAward = true
 ): Promise<void> {
+    const botIsEnabled = (await settings.get<boolean>("enableBot")) ?? true;
+    const enableRedisStatistics =
+        (await settings.get<boolean>("enableRedisStatistics")) ?? false;
+
+    if (!botIsEnabled && !enableRedisStatistics) {
+        logger.info(
+            "Bot and Redis statistics are disabled, not updating user score."
+        );
+        return;
+    } else if (botIsEnabled && enableRedisStatistics) {
+        logger.error(
+            `Bot cannot be enabled and have Redis statistics enabled at the same time.`,
+            {},
+            context
+        );
+        return;
+    } else if (enableRedisStatistics) {
+        logger.info(
+            "Redis statistics are enabled, skipping all application posting logic."
+        );
+        return;
+    }
+
     /**
      * POINTS_STORE_KEY is the single source of truth.
      *
@@ -1600,7 +1770,7 @@ export async function replyToUser(
             });
         } else if (notifyMode === "replybycomment") {
             const reply = await reddit.submitComment({
-                id: commentId as `t1_${string}`,
+                id: commentId as T1,
                 text: message,
             });
             await reply.distinguish();

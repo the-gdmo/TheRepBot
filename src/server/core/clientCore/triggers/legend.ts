@@ -107,15 +107,16 @@ interface LegendComment {
  * Multiple comments from the same Legend are allowed.
  * Comments are displayed chronologically.
  */
-export async function notifyOpOfLegendReply(event: OnCommentCreateRequest) {
+export async function commentOnModSuperAwarderLegendOrGuardianReply(event: OnCommentCreateRequest) {
     if (!event.author || !event.comment || !event.post || !event.subreddit) {
         return;
     }
 
-    if (!(await settings.get<boolean>("notifyOpOnLegendReply"))) return;
+    // Check if the feature is enabled in settings
+    if (!(await settings.get<boolean>("commentOnModSuperAwarderLegendOrGuardianReply"))) return;
 
     // Only count top-level comments.
-    if (!event.comment.parentId?.startsWith("t3_")) return;
+    if (!event.comment.parentId?.startsWith("t1_")) return;
 
     // Don't count the OP or system accounts.
     if (event.author.id === event.post.authorId) return;

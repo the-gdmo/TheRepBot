@@ -1,4 +1,3 @@
-
 import type { Context } from "hono";
 import {
     TaskResponse,
@@ -7,6 +6,7 @@ import {
     redis,
 } from "@devvit/web/server";
 import { checkForUpdates } from "../../upgradeNotify/upgradeNotifier";
+import { checkIfMethodShouldOccur } from "../../..";
 
 type ScheduleUpdateCheckRequest = {
     delayMinutes: number;
@@ -17,15 +17,10 @@ type ScheduleUpdateCheckResponse = {
     message: string;
 };
 
-export const handleUpdateCheckJob = async (
-    c: Context
-): Promise<Response> => {
-    const { delayMinutes } =
-        await c.req.json<ScheduleUpdateCheckRequest>();
+export const handleUpdateCheckJob = async (c: Context): Promise<Response> => {
+    const { delayMinutes } = await c.req.json<ScheduleUpdateCheckRequest>();
 
-    const runAt = new Date(
-        Date.now() + delayMinutes * 60 * 1000
-    );
+    const runAt = new Date(Date.now() + delayMinutes * 60 * 1000);
 
     const scheduledJob: ScheduledJob = {
         id: `update-check-${Date.now()}`,
@@ -47,9 +42,9 @@ export const handleUpdateCheckJob = async (
     );
 };
 
-export const runUpdateCheckJob = async (
-    c: Context
-): Promise<Response> => {
+export const runUpdateCheckJob = async (c: Context): Promise<Response> => {
+    await checkIfMethodShouldOccur();
+
     await checkForUpdates();
 
     return c.json<TaskResponse>({ success: true }, 200);

@@ -1,6 +1,7 @@
 import { reddit, redis, settings } from "@devvit/web/server";
 import { logger } from "./logger";
-import { OnCommentCreateRequest, OnCommentUpdateRequest, OnPostSubmitRequest } from "@devvit/web/shared";
+import { OnCommentCreateRequest, OnCommentUpdateRequest, OnPostSubmitRequest, T1 } from "@devvit/web/shared";
+import { POINTS_STORE_KEY } from "./redisKeys";
 
 export function formatMessageOnComment(
     event: OnCommentCreateRequest | OnCommentUpdateRequest,
@@ -21,12 +22,268 @@ export function formatMessageOnComment(
         }
     }
 
-    const footer = `\n\n---\n\n^(I am a bot — [contact the mods of r/${event.subreddit.name}](https://reddit.com/message/compose?to=r/${event.subreddit.name}) with any questions or [r/TheRepBot](https://www.reddit.com/message/compose?to=r/TheRepBot) to talk directly with my developer)`;
+    const footer = `\n\n---\n\n^(I am a bot — [contact the mods of r/${event.subreddit.name}](https://reddit.com/message/compose?to=r/${event.subreddit.name}) with any questions or [r/TheRepBot](https://www.reddit.com/message/compose?to=r/TheRepBot) to talk directly with my developer.)`;
     if (!result.trim().endsWith(footer)) {
         result = result.trim() + footer;
     }
 
     return result;
+}
+
+export async function buildPinnedCommentTextOnComment(
+    subredditName: string
+): Promise<string> {
+    const [
+        pointName,
+        moderators,
+        scoreEntries,
+        guardianThresholdSetting,
+        legendThresholdSetting,
+        configuredSuperUsersSetting,
+        autoSuperuserThresholdSetting,
+    ] = await Promise.all([
+        settings.get<string>("pointName"),
+        reddit.getModerators({ subredditName }).all(),
+        redis.zRange(POINTS_STORE_KEY, 0, -1, {
+            by: "rank",
+            reverse: true,
+        }),
+        settings.get<number>("guardianThreshold"),
+        settings.get<number>("legendThreshold"),
+        settings.get<string>("superUsers"),
+        settings.get<number>("autoSuperuserThreshold"),
+    ]);
+
+
+    // Remove duplicate usernames and sort alphabetically.
+    const uniqueUsernames = (usernames: string[]): string[] => {
+        const unique = new Map<string, string>();
+
+        for (const username of usernames) {
+            const trimmed = username.trim();
+
+            if (trimmed) {
+                unique.set(trimmed.toLowerCase(), trimmed);
+            }
+        }
+
+        return [...unique.values()].sort((a, b) =>
+            a.localeCompare(b, undefined, { sensitivity: "base" })
+        );
+    };
+
+    // Get users who have received at least the specified number of points.
+    const usersAtThreshold = (threshold: number): string[] => {
+        if (threshold <= 0) return [];
+
+        return scoreEntries
+            .filter((entry) => entry.score >= threshold)
+            .map((entry) => entry.member);
+    };
+
+    // Mods.
+    const mods = uniqueUsernames(
+        moderators.map((moderator) => moderator.username)
+    );
+
+    // Guardians.
+    const guardians = uniqueUsernames(
+        usersAtThreshold(guardianThresholdSetting ?? 0)
+    );
+
+    // Legends.
+    const legends = uniqueUsernames(
+        usersAtThreshold(legendThresholdSetting ?? 0)
+    );
+
+    // Superusers (configured users and users who reached the automatic threshold).
+    const configuredSuperUsers = (configuredSuperUsersSetting ?? "")
+        .split(/[\r\n,]+/)
+        .map((username) => username.trim())
+        .filter(Boolean);
+
+    const automaticSuperUsers = usersAtThreshold(
+        autoSuperuserThresholdSetting ?? 0
+    );
+
+    const superUsers = uniqueUsernames([
+        ...configuredSuperUsers,
+        ...automaticSuperUsers,
+    ]);
+
+    // Format each footer section.
+    const formatSection = (
+        title: string,
+        usernames: string[]
+    ): string => {
+        const userList = usernames.length > 0
+            ? usernames.map((username) => `- u/${username}`).join("\n")
+            : "_None currently._";
+
+        return `### ${title}\n${userList}`;
+    };
+
+    // Build the footer in the requested order.
+    const footer = [
+        "**Ranked Users who have responded to this post:**",
+        formatSection("Mods", mods),
+        formatSection("Guardians", guardians),
+        formatSection("Legends", legends),
+        formatSection("Superuser", superUsers),
+    ].join("\n\n");
+
+    // Modmail suggestion message.
+    const suggestionBody =
+        "Suggestion(s): \n\n" +
+        "What this/these should do: ";
+
+    const modmailUrl =
+        "https://www.reddit.com/message/compose/?" +
+        `to=${encodeURIComponent("r/TheRepBot")}` +
+        `&subject=${encodeURIComponent("RepBot Suggestion(s)")}` +
+        `&message=${encodeURIComponent(suggestionBody)}`;
+
+    const suggestionMessage =
+        `If you have any suggestions for RepBot, feel free to [send a message to my developer](${modmailUrl})`;
+
+    // Combine everything, with a divider between the main message and footer.
+    return [
+        mainMessage,
+        "---",
+        footer,
+        suggestionMessage,
+    ].join("\n\n");
+}
+
+export async function buildPinnedCommentTextOnLeaderboardPost(
+    subredditName: string
+): Promise<string> {
+    const [
+        pointName,
+        moderators,
+        scoreEntries,
+        guardianThresholdSetting,
+        legendThresholdSetting,
+        configuredSuperUsersSetting,
+        autoSuperuserThresholdSetting,
+    ] = await Promise.all([
+        settings.get<string>("pointName") ?? "point",
+        reddit.getModerators({ subredditName }).all(),
+        redis.zRange(POINTS_STORE_KEY, 0, -1, {
+            by: "rank",
+            reverse: true,
+        }),
+        settings.get<number>("guardianThreshold"),
+        settings.get<number>("legendThreshold"),
+        settings.get<string>("superUsers"),
+        settings.get<number>("autoSuperuserThreshold"),
+    ]);
+
+
+    // Remove duplicate usernames and sort alphabetically.
+    const uniqueUsernames = (usernames: string[]): string[] => {
+        const unique = new Map<string, string>();
+
+        for (const username of usernames) {
+            const trimmed = username.trim();
+
+            if (trimmed) {
+                unique.set(trimmed.toLowerCase(), trimmed);
+            }
+        }
+
+        return [...unique.values()].sort((a, b) =>
+            a.localeCompare(b, undefined, { sensitivity: "base" })
+        );
+    };
+
+    // Get users who have received at least the specified number of points.
+    const usersAtThreshold = (threshold: number): string[] => {
+        if (threshold <= 0) return [];
+
+        return scoreEntries
+            .filter((entry) => entry.score >= threshold)
+            .map((entry) => entry.member);
+    };
+
+    // Mods.
+    const mods = uniqueUsernames(
+        moderators.map((moderator) => moderator.username)
+    );
+
+    // Guardians.
+    const guardians = uniqueUsernames(
+        usersAtThreshold(guardianThresholdSetting ?? 0)
+    );
+
+    // Legends.
+    const legends = uniqueUsernames(
+        usersAtThreshold(legendThresholdSetting ?? 0)
+    );
+
+    // Superusers (configured users and users who reached the automatic threshold).
+    const configuredSuperUsers = (configuredSuperUsersSetting ?? "")
+        .split(/[\r\n,]+/)
+        .map((username) => username.trim())
+        .filter(Boolean);
+
+    const automaticSuperUsers = usersAtThreshold(
+        autoSuperuserThresholdSetting ?? 0
+    );
+
+    const superUsers = uniqueUsernames([
+        ...configuredSuperUsers,
+        ...automaticSuperUsers,
+    ]);
+
+    // Format each footer section.
+    const formatSection = (
+        title: string,
+        usernames: string[]
+    ): string => {
+        const userList = usernames.length > 0
+            ? usernames.map((username) => `- u/${username}`).join("\n")
+            : "_None currently._";
+
+        return `### ${title}\n${userList}`;
+    };
+
+    // Build the footer in the requested order.
+    const footer = [
+        "**Ranked Users who have responded to this post:**",
+        formatSection("Mods", mods),
+        formatSection("Guardians", guardians),
+        formatSection("Legends", legends),
+        formatSection("Superuser", superUsers),
+    ].join("\n\n");
+
+    // Main leaderboard message.
+    const mainMessage =
+        `This leaderboard displays all users ranked by their total ${pointName}s in this subreddit, from highest to lowest.\n\n` +
+        "It is updated periodically, but you can also refresh it manually by clicking the refresh button at the top of the leaderboard.\n\n" +
+        `[Mod info regarding the leaderboard](https://reddit.com/r/${subredditName}/wiki/therepbot/modinfo)`;
+
+    // Modmail suggestion message.
+    const suggestionBody =
+        "Suggestion: [REPLACE THIS WITH YOUR SUGGESTION]\n\n" +
+        "What this should do (if unclear from the Suggestion itself): ";
+
+    const modmailUrl =
+        "https://www.reddit.com/message/compose/?" +
+        `to=${encodeURIComponent("r/TheRepBot")}` +
+        `&subject=${encodeURIComponent("RepBot Suggestion(s)")}` +
+        `&message=${encodeURIComponent(suggestionBody)}`;
+
+    const suggestionMessage =
+        `If you have any suggestions for RepBot, feel free to [send a message to my developer](${modmailUrl})`;
+
+    // Combine everything, with a divider between the main message and footer.
+    return [
+        mainMessage,
+        "---",
+        footer,
+        suggestionMessage,
+    ].join("\n\n");
 }
 
 export function formatMessageOnPost(
@@ -283,7 +540,7 @@ export async function notifyUser(options: {
             });
         } else if (mode === "replybycomment") {
             const reply = await reddit.submitComment({
-                id: commentId as `t1_${string}`,
+                id: commentId as T1,
                 text,
             });
             await reply.distinguish();

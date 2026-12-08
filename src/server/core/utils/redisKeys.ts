@@ -169,7 +169,7 @@ export async function _replyToUser(
         }
 
         const newComment = await reddit.submitComment({
-            id: commentId as `t1_${string}`,
+            id: commentId as T1,
             text: messageBody,
         });
         await newComment.distinguish();

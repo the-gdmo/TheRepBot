@@ -1,7 +1,30 @@
 import { reddit, redis, settings } from "@devvit/web/server";
 import { logger } from "./logger";
-import { OnCommentCreateRequest, OnCommentUpdateRequest, OnPostSubmitRequest, T1 } from "@devvit/web/shared";
+import {
+    OnCommentCreateRequest,
+    OnCommentUpdateRequest,
+    OnPostSubmitRequest,
+    T1,
+} from "@devvit/web/shared";
 import { POINTS_STORE_KEY } from "./redisKeys";
+import { specialCharRegex } from "../clientCore/constants";
+
+/**
+ * Returns true for only the first configuration-conflict log within a rolling hour.
+ * The NX write is atomic, and Redis expires the key after 3600 seconds.
+ */
+export async function shouldLogConfigurationConflict(): Promise<boolean> {
+    const lockResult = await redis.set(
+        "configurationConflictError:lastSent",
+        "1",
+        {
+            nx: true,
+            expiration: new Date(Date.now() + 60 * 60 * 1000),
+        }
+    );
+
+    return lockResult !== "OK";
+}
 
 export function formatMessageOnComment(
     event: OnCommentCreateRequest | OnCommentUpdateRequest,
@@ -34,7 +57,7 @@ export async function buildPinnedCommentTextOnComment(
     subredditName: string
 ): Promise<string> {
     const [
-        pointName,
+        pointNameSetting,
         moderators,
         scoreEntries,
         guardianThresholdSetting,
@@ -54,6 +77,160 @@ export async function buildPinnedCommentTextOnComment(
         settings.get<number>("autoSuperuserThreshold"),
     ]);
 
+    // Find the existing stickied post and the RepBot message on it.
+    const stickiedPosts = await reddit
+        .getHotPosts({
+            subredditName,
+            limit: 100,
+        })
+        .all();
+    const pinnedPost = stickiedPosts.find((post) => post.stickied);
+
+    let mainMessage = "";
+
+    if (pinnedPost) {
+        const existingComments = await reddit
+            .getComments({
+                postId: pinnedPost.id,
+                limit: 1000,
+                pageSize: 1000,
+            })
+            .all();
+
+        const pointName = pointNameSetting ?? "point";
+        const commands = await userCommandValues();
+        const formatCommands = (joiner: "and" | "or"): string => {
+            const boldCommands = commands.map((command) => `**${command}**`);
+            if (boldCommands.length <= 2) {
+                return boldCommands.join(` ${joiner} `);
+            }
+            return `${boldCommands
+                .slice(0, -1)
+                .join(", ")}, ${joiner} ${boldCommands.at(-1)}`;
+        };
+
+        let lastValidPostTitle = "";
+        let lastValidPostPermalink = "";
+        if (pinnedPost.authorName) {
+            lastValidPostTitle =
+                (await redis.get(
+                    `lastValidPostTitle:${pinnedPost.authorName}`
+                )) ?? "";
+            lastValidPostPermalink =
+                (await redis.get(`lastValidPost:${pinnedPost.authorName}`)) ??
+                "";
+        }
+
+        const [awardsRequiredSetting, helpPageSetting, discordLinkSetting] =
+            await Promise.all([
+                settings.get<number>("awardsRequiredToCreateNewPosts"),
+                settings.get<string>("pointSystemHelpPage"),
+                settings.get<string>("discordServerLink"),
+            ]);
+
+        const awardsRequired = String(awardsRequiredSetting ?? 0);
+        const helpPage = helpPageSetting ?? "";
+        const discordLink = discordLinkSetting ?? "";
+        const markdownGuide = "https://www.reddit.com/wiki/markdown";
+
+        // Match the same placeholder values used when each post message is submitted.
+        const messageTypes: Array<{
+            template: string;
+            placeholders: Record<string, string>;
+        }> = [
+            {
+                template:
+                    (await settings.get<string>(
+                        "UnrestrictedPostingMessage"
+                    )) ?? "",
+                placeholders: {
+                    name: pointName,
+                    commandsWithAnd: formatCommands("and"),
+                    commandsWithOr: formatCommands("or"),
+                    markdownGuide,
+                },
+            },
+            {
+                template:
+                    (await settings.get<string>(
+                        "initialMessageToRestrictedUsers"
+                    )) ??
+                    (await settings.get<string>("messageToRestrictedUsers")) ??
+                    "",
+                placeholders: {
+                    discordLink,
+                    discord: discordLink,
+                    helpPage,
+                    requirement: awardsRequired,
+                    subreddit: subredditName,
+                    name: pointName,
+                    commandsWithOr: formatCommands("or"),
+                    commandsWithAnd: formatCommands("and"),
+                    markdownGuide,
+                },
+            },
+            {
+                template:
+                    (await settings.get<string>(
+                        "subsequentPostRestrictionMessage"
+                    )) ?? "",
+                placeholders: {
+                    discord: discordLink,
+                    helpPage,
+                    title: lastValidPostTitle,
+                    permalink: lastValidPostPermalink,
+                    requirement: awardsRequired,
+                    subreddit: subredditName,
+                    name: pointName,
+                    commandsWithOr: formatCommands("or"),
+                    commandsWithAnd: formatCommands("and"),
+                },
+            },
+        ];
+
+        const replacePlaceholders = (
+            template: string,
+            placeholders: Record<string, string>
+        ): string => {
+            let formatted = template;
+            for (const [key, value] of Object.entries(placeholders)) {
+                const escapedKey = key.replace(specialCharRegex, "\\$&");
+                formatted = formatted
+                    .replaceAll(
+                        new RegExp(`\\{\\{${escapedKey}\\}\\}`, "gi"),
+                        value
+                    )
+                    .replaceAll(new RegExp(`\\{${escapedKey}\\}`, "gi"), value);
+            }
+            return formatted.trim().replace(/\r\n/g, "\n");
+        };
+
+        const postFooter = `\n\n---\n\n^(I am a bot — [contact the mods of r/${subredditName}](https://reddit.com/message/compose?to=r/${subredditName}) with any questions or [r/TheRepBot](https://www.reddit.com/message/compose?to=r/TheRepBot) to talk directly with my developer)`;
+
+        for (const comment of existingComments) {
+            const existingText = (comment.body ?? "")
+                .replace(/\r\n/g, "\n")
+                .trim();
+            const textWithoutFooter = existingText.endsWith(postFooter.trim())
+                ? existingText.slice(0, -postFooter.trim().length).trim()
+                : existingText;
+
+            const matchingMessage = messageTypes.find(
+                ({ template, placeholders }) =>
+                    template.trim() !== "" &&
+                    replacePlaceholders(template, placeholders) ===
+                        textWithoutFooter
+            );
+
+            if (matchingMessage) {
+                mainMessage = replacePlaceholders(
+                    matchingMessage.template,
+                    matchingMessage.placeholders
+                );
+                break;
+            }
+        }
+    }
 
     // Remove duplicate usernames and sort alphabetically.
     const uniqueUsernames = (usernames: string[]): string[] => {
@@ -112,13 +289,11 @@ export async function buildPinnedCommentTextOnComment(
     ]);
 
     // Format each footer section.
-    const formatSection = (
-        title: string,
-        usernames: string[]
-    ): string => {
-        const userList = usernames.length > 0
-            ? usernames.map((username) => `- u/${username}`).join("\n")
-            : "_None currently._";
+    const formatSection = (title: string, usernames: string[]): string => {
+        const userList =
+            usernames.length > 0
+                ? usernames.map((username) => `- u/${username}`).join("\n")
+                : "_None currently._";
 
         return `### ${title}\n${userList}`;
     };
@@ -134,8 +309,7 @@ export async function buildPinnedCommentTextOnComment(
 
     // Modmail suggestion message.
     const suggestionBody =
-        "Suggestion(s): \n\n" +
-        "What this/these should do: ";
+        "Suggestion(s): \n\n" + "What this/these should do: ";
 
     const modmailUrl =
         "https://www.reddit.com/message/compose/?" +
@@ -143,16 +317,10 @@ export async function buildPinnedCommentTextOnComment(
         `&subject=${encodeURIComponent("RepBot Suggestion(s)")}` +
         `&message=${encodeURIComponent(suggestionBody)}`;
 
-    const suggestionMessage =
-        `If you have any suggestions for RepBot, feel free to [send a message to my developer](${modmailUrl})`;
+    const suggestionMessage = `If you have any suggestions for RepBot, feel free to [send a message to my developer](${modmailUrl})`;
 
     // Combine everything, with a divider between the main message and footer.
-    return [
-        mainMessage,
-        "---",
-        footer,
-        suggestionMessage,
-    ].join("\n\n");
+    return [mainMessage, "---", footer, suggestionMessage].join("\n\n");
 }
 
 export async function buildPinnedCommentTextOnLeaderboardPost(
@@ -179,7 +347,6 @@ export async function buildPinnedCommentTextOnLeaderboardPost(
         settings.get<number>("autoSuperuserThreshold"),
     ]);
 
-
     // Remove duplicate usernames and sort alphabetically.
     const uniqueUsernames = (usernames: string[]): string[] => {
         const unique = new Map<string, string>();
@@ -237,13 +404,11 @@ export async function buildPinnedCommentTextOnLeaderboardPost(
     ]);
 
     // Format each footer section.
-    const formatSection = (
-        title: string,
-        usernames: string[]
-    ): string => {
-        const userList = usernames.length > 0
-            ? usernames.map((username) => `- u/${username}`).join("\n")
-            : "_None currently._";
+    const formatSection = (title: string, usernames: string[]): string => {
+        const userList =
+            usernames.length > 0
+                ? usernames.map((username) => `- u/${username}`).join("\n")
+                : "_None currently._";
 
         return `### ${title}\n${userList}`;
     };
@@ -274,16 +439,10 @@ export async function buildPinnedCommentTextOnLeaderboardPost(
         `&subject=${encodeURIComponent("RepBot Suggestion(s)")}` +
         `&message=${encodeURIComponent(suggestionBody)}`;
 
-    const suggestionMessage =
-        `If you have any suggestions for RepBot, feel free to [send a message to my developer](${modmailUrl})`;
+    const suggestionMessage = `If you have any suggestions for RepBot, feel free to [send a message to my developer](${modmailUrl})`;
 
     // Combine everything, with a divider between the main message and footer.
-    return [
-        mainMessage,
-        "---",
-        footer,
-        suggestionMessage,
-    ].join("\n\n");
+    return [mainMessage, "---", footer, suggestionMessage].join("\n\n");
 }
 
 export function formatMessageOnPost(
@@ -313,9 +472,7 @@ export function formatMessageOnPost(
     return result;
 }
 
-export async function triggerUsed(
-    commentBody: string
-) {
+export async function triggerUsed(commentBody: string) {
     const allTriggers = await getTriggers();
 
     const triggerUsed = allTriggers.find((t) => commentBody.includes(t));

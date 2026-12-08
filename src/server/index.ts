@@ -1,4 +1,4 @@
-import { Context, Hono } from "hono";
+import { Hono } from "hono";
 import { onAppInstall, onAppUpgrade } from "./core/installEvents";
 import { onCommentCreate } from "./core/clientCore/triggers/onCommentCreate";
 import { onCommentUpdate } from "./core/clientCore/triggers/onCommentUpdate";
@@ -16,7 +16,6 @@ import {
     createServer,
     getServerPort,
     settings,
-    redis,
 } from "@devvit/web/server";
 import {
     handleNumberFieldHasValidOption,
@@ -30,9 +29,12 @@ import {
 } from "./routes/validators";
 import { runUpdateCheckJob } from "./core/clientCore/triggers/handleUpdateCheck";
 import { logger } from "./core/utils/logger";
+import { shouldLogConfigurationConflict } from "./core/utils/common-utilities";
 
 const application = new Hono();
-export async function checkIfMethodShouldOccur(c: Context): Promise<Response> {
+export async function checkIfMethodShouldOccur(): Promise<boolean> {
+    logger.debug("Checking if method should occur");
+
     const botIsEnabled = (await settings.get<boolean>("enableBot")) ?? true;
     const enableRedisStatistics =
         (await settings.get<boolean>("enableRedisStatistics")) ?? false;
@@ -41,24 +43,9 @@ export async function checkIfMethodShouldOccur(c: Context): Promise<Response> {
         logger.info(
             "Bot and Redis statistics are disabled, skipping application posting logic."
         );
-        return c.json(
-            {
-                message:
-                    "Application posting logic skipped because bot and Redis statistics are disabled.",
-            },
-            500
-        );
+        return false;
     } else if (botIsEnabled && enableRedisStatistics) {
-        const errorNotificationKey = "configurationConflictError:lastSent";
-
-        // Atomically set the key only if it doesn't already exist.
-        const lockResult = await redis.set(errorNotificationKey, "1", {
-            nx: true,
-            expiration: new Date(Date.now() + 60 * 60 * 1000),
-        });
-
-        // Only log the error if this request successfully created the key.
-        if (lockResult === "OK") {
+        if (await shouldLogConfigurationConflict()) {
             logger.error(
                 "Bot cannot be enabled and have Redis statistics enabled at the same time.",
                 {},
@@ -66,36 +53,15 @@ export async function checkIfMethodShouldOccur(c: Context): Promise<Response> {
             );
         }
 
-        return c.json(
-            {
-                message:
-                    "Invalid configuration: Bot and Redis statistics cannot be enabled simultaneously.",
-            },
-            400
-        );
+        return false;
     } else if (enableRedisStatistics) {
-        logger.info(
-            "Redis statistics are enabled, skipping all application posting logic."
-        );
-        return c.json(
-            {
-                message:
-                    "Application posting logic skipped because Redis statistics are enabled.",
-            },
-            500
-        );
+        return false;
     }
 
     logger.info(
         "Bot is enabled and Redis statistics are disabled, proceeding with application posting logic."
     );
-    return c.json(
-        {
-            message:
-                "Application posting logic will proceed because bot is enabled and Redis statistics are disabled.",
-        },
-        200
-    );
+    return true;
 }
 
 application.route("/internal/menu", menu);

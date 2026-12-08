@@ -3,8 +3,18 @@ import { logger } from "../utils/logger";
 import { checkIfMethodShouldOccur } from "../..";
 import { Context } from "hono";
 
-export async function addPostOfTheMonthFlair(c: Context): Promise<void> {
-    await checkIfMethodShouldOccur(c);
+export async function addPostOfTheMonthFlair(
+    c: Context
+): Promise<Response | undefined> {
+    if (!(await checkIfMethodShouldOccur())) {
+        return c.json(
+            {
+                message:
+                    "Update leaderboard job skipped because bot is disabled.",
+            },
+            200
+        );
+    }
 
     const settingEnablePostOfTheMonth = await settings.get(
         "enablePostOfTheMonth"
@@ -24,7 +34,12 @@ export async function addPostOfTheMonthFlair(c: Context): Promise<void> {
 
     if (!enablePostOfTheMonth) {
         logger.error(`Post Of The Month is not enabled`);
-        return;
+        return c.json(
+            {
+                message: "Post Of The Month is not enabled",
+            },
+            200
+        );
     }
 
     // const trackingPage =

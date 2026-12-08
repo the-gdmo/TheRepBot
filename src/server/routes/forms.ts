@@ -132,7 +132,7 @@ forms.post("/create-post", async (c) => {
             },
         };
 
-        return c.json<UiResponse>(response, 500);
+        return c.json<UiResponse>(response, 200);
     }
 });
 
@@ -159,7 +159,7 @@ forms.post("/set-points", async (c) => {
                     appearance: "neutral",
                 },
             },
-            500
+            200
         );
     }
 });

@@ -2256,7 +2256,15 @@ export async function getCanonicalLeaderboardScores(
 
 // Figure out how to make this properly update page permissions
 export async function updateLeaderboard(c: Context): Promise<Response> {
-    await checkIfMethodShouldOccur(c);
+    if (!(await checkIfMethodShouldOccur())) {
+        return c.json(
+            {
+                message:
+                    "Update leaderboard job skipped because bot is disabled.",
+            },
+            200
+        );
+    }
 
     const startedAt = Date.now();
 
@@ -2430,10 +2438,7 @@ export async function updateLeaderboard(c: Context): Promise<Response> {
                 durationMs: Date.now() - startedAt,
             });
 
-            return c.json(
-                "Leaderboard mode is off — skipping update.",
-                200
-            );
+            return c.json("Leaderboard mode is off — skipping update.", 200);
         }
 
         // ---------------------------------------------------------
@@ -2837,7 +2842,7 @@ export async function updateLeaderboard(c: Context): Promise<Response> {
         //                 expectedListed: true,
         //                 actualListed: verifiedSettings.listed,
         //             },
-        //             500
+        //             200
         //         );
         //     }
 
@@ -2908,7 +2913,7 @@ export async function updateLeaderboard(c: Context): Promise<Response> {
                 message: "Failed to update leaderboard",
                 step,
             },
-            500
+            200
         );
     }
 }
@@ -2927,7 +2932,14 @@ export function modInfoTemplate(subredditName: string): string {
 }
 
 export async function modInfoJob(c: Context): Promise<Response> {
-    await checkIfMethodShouldOccur(c);
+    if (!(await checkIfMethodShouldOccur())) {
+        return c.json(
+            {
+                message: "Mod info job skipped because bot is disabled",
+            },
+            200
+        );
+    }
 
     const subreddit = await reddit.getCurrentSubreddit();
     const subredditName = subreddit.name;
@@ -2981,9 +2993,6 @@ export async function modInfoJob(c: Context): Promise<Response> {
             error: String(err),
         });
 
-        return c.json(
-            { message: "Failed to update mod info wiki page" },
-            500
-        );
+        return c.json({ message: "Failed to update mod info wiki page" }, 200);
     }
 }

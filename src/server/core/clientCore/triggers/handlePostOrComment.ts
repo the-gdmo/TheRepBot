@@ -25,6 +25,7 @@ import {
     modCommandValue,
     notifyUser,
     ScoreResult,
+    shouldLogConfigurationConflict,
     userCommandValues,
 } from "../../utils/common-utilities";
 import { logger } from "../../utils/logger";
@@ -102,11 +103,13 @@ export async function handleClientPostCreate(event: OnPostSubmitRequest) {
     }
 
     if (botIsEnabled && enableRedisStatistics) {
-        logger.error(
-            `Bot cannot be enabled and have Redis statistics enabled at the same time.`,
-            {},
-            context
-        );
+        if (await shouldLogConfigurationConflict()) {
+            logger.error(
+                `Bot cannot be enabled and have Redis statistics enabled at the same time.`,
+                {},
+                context
+            );
+        }
         return false;
     }
 
@@ -259,7 +262,7 @@ export async function handleClientPostCreate(event: OnPostSubmitRequest) {
     // Otherwise this post is allowed, and restricts their next one.
     const initialRestrictionMessage = formatMessageOnPost(
         event,
-        (await settings.get<string>("messageToRestrictedUsers")) ?? "",
+        (await settings.get<string>("initialMessageToRestrictedUsers")) ?? "",
         {
             discordLink,
             helpPage,
@@ -838,11 +841,13 @@ export async function executeUserCommand(
     }
 
     if (botIsEnabled && enableRedisStatistics) {
-        logger.error(
-            `Bot cannot be enabled and have Redis statistics enabled at the same time.`,
-            {},
-            context
-        );
+        if (await shouldLogConfigurationConflict()) {
+            logger.error(
+                `Bot cannot be enabled and have Redis statistics enabled at the same time.`,
+                {},
+                context
+            );
+        }
         return false;
     }
 
@@ -1235,11 +1240,13 @@ export async function executeModCommand(
     }
 
     if (botIsEnabled && enableRedisStatistics) {
-        logger.error(
-            `Bot cannot be enabled and have Redis statistics enabled at the same time.`,
-            {},
-            context
-        );
+        if (await shouldLogConfigurationConflict()) {
+            logger.error(
+                `Bot cannot be enabled and have Redis statistics enabled at the same time.`,
+                {},
+                context
+            );
+        }
         return false;
     }
 
@@ -1536,11 +1543,13 @@ export async function setUserScore(
         );
         return;
     } else if (botIsEnabled && enableRedisStatistics) {
-        logger.error(
-            `Bot cannot be enabled and have Redis statistics enabled at the same time.`,
-            {},
-            context
-        );
+        if (await shouldLogConfigurationConflict()) {
+            logger.error(
+                `Bot cannot be enabled and have Redis statistics enabled at the same time.`,
+                {},
+                context
+            );
+        }
         return;
     } else if (enableRedisStatistics) {
         logger.info(

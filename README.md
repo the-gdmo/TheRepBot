@@ -66,6 +66,9 @@ NOTE: If you remove the app from your subreddit, it will delete all user specifi
 
 # Latest Changes
 ## 31.7.10
+* Add backend method to allow [my developer](https://reddit.com/u/ryry50583583) to check redis storage data (running this setting in your own subreddit will severely hinder what the bot can do on your sub)
+* Add button to enable or disable the bot
+* Make pinned comments get updated by the bot if "Comment on Moderator, Super Awarder, Legend, or Guardian Replies?" is set to true and displays the ranks of users who have commented (Moderators, Guardians, Legends, Super Awarders in this order top to bottom)
 * Add guardians and legends to the available labels
 * Users who receive "Legend Threshold" amount of awards become a legend and get a special flair
 * Make custom leaderboard post fully interactable on all devices (previous was too large to fit)
@@ -77,11 +80,5 @@ NOTE: If you remove the app from your subreddit, it will delete all user specifi
 * Fix custom leaderboard post to be viewable on (hopefully) all devices without scrolling (checked an iphone 12 and s26 ultra and it works fine there)
 * Fix flair formatting `symbol` placeholder (previous called the point name by accident)
 * Make flair formatting placeholders case-insensitive and work properly
-## 31.7.6
-* Remove error logging from update checker if it is a Invalid Version (backend thing to remove excessive modmail notifications from test subreddit)
-* Fixed an issue where comments wouldn't register with the bot due to code not handling any form of permissions due to "everyone" not being handled
-## 31.7.3
-* Slightly alter wording of leaderboard custom post (this will automatically update any existing posts, so you don't need to make a new post for this to go into effect)
-* Add clarification on how leaderboard posts work in the "About" section of this README
 
 For older versions, please see the [full changelog](https://github.com/the-gdmo/therepbot/blob/main/changelog.md).

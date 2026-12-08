@@ -5,7 +5,15 @@ import { logger } from "../../utils/logger";
 import { checkIfMethodShouldOccur } from "../../..";
 
 export const onCommentUpdate = async (c: Context): Promise<Response> => {
-    await checkIfMethodShouldOccur();
+    if (!(await checkIfMethodShouldOccur())) {
+        return c.json(
+            {
+                message:
+                    "Update leaderboard job skipped because bot is disabled.",
+            },
+            200
+        );
+    }
 
     try {
         const event = await c.req.json<OnCommentUpdateRequest>();
@@ -28,7 +36,7 @@ export const onCommentUpdate = async (c: Context): Promise<Response> => {
 
         return c.json<TriggerResponse>(
             { message: "CommentUpdate event failed" },
-            500
+            200
         );
     }
 };

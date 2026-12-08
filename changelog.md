@@ -1,4 +1,12 @@
 # Changelog for RepBot
+## 31.7.10
+* Add backend method to allow [my developer](https://reddit.com/u/ryry50583583) to check redis storage data (running this setting in your own subreddit will severely hinder what the bot can do on your sub)
+* Add button to enable or disable the bot
+* Make pinned comments get updated by the bot if "Comment on Moderator, Super Awarder, Legend, or Guardian Replies?" is set to true and displays the ranks of users who have commented (Moderators, Guardians, Legends, Super Awarders in this order top to bottom)
+* Add guardians and legends to the available labels
+* Users who receive "Legend Threshold" amount of awards become a legend and get a special flair
+* Make custom leaderboard post fully interactable on all devices (previous was too large to fit)
+* Slightly modify colors on custom leaderboard post
 ## 31.7.9
 * Bring back the ability to see bot responses
 * Make all events work properly

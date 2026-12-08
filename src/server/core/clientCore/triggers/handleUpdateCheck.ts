@@ -18,6 +18,15 @@ type ScheduleUpdateCheckResponse = {
 };
 
 export const handleUpdateCheckJob = async (c: Context): Promise<Response> => {
+    if (!(await checkIfMethodShouldOccur())) {
+        return c.json(
+            {
+                message: "Update check job skipped because bot is disabled.",
+            },
+            200
+        );
+    }
+
     const { delayMinutes } = await c.req.json<ScheduleUpdateCheckRequest>();
 
     const runAt = new Date(Date.now() + delayMinutes * 60 * 1000);
@@ -43,7 +52,14 @@ export const handleUpdateCheckJob = async (c: Context): Promise<Response> => {
 };
 
 export const runUpdateCheckJob = async (c: Context): Promise<Response> => {
-    await checkIfMethodShouldOccur();
+    if (!(await checkIfMethodShouldOccur())) {
+        return c.json(
+            {
+                message: "Update check job skipped because bot is disabled.",
+            },
+            200
+        );
+    }
 
     await checkForUpdates();
 

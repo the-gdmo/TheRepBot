@@ -1,13 +1,18 @@
 import { OnCommentCreateRequest, TriggerResponse } from "@devvit/web/shared";
 import { Context } from "hono";
-import {
-    commentOnModSuperAwarderLegendOrGuardianReply,
-} from "./legend";
+import { commentOnModSuperAwarderLegendOrGuardianReply } from "./legend";
 import { handleClientCommentCreate } from "./handlePostOrComment";
 import { checkIfMethodShouldOccur } from "../../..";
 
 export const onCommentCreate = async (c: Context): Promise<Response> => {
-    await checkIfMethodShouldOccur(c);
+    if (!(await checkIfMethodShouldOccur())) {
+        return c.json(
+            {
+                message: "CommentCreate event skipped because bot is disabled.",
+            },
+            200
+        );
+    }
 
     const event = await c.req.json<OnCommentCreateRequest>();
 

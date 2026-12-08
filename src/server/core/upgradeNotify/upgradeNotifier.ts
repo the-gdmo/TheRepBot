@@ -111,7 +111,7 @@ export async function checkForUpdates(): Promise<void> {
         }
 
         const subredditName = context.subredditName;
-        const update = await getNewVersionInfo(c);
+        const update = await getNewVersionInfo(context);
 
         if (!update) {
             logger.info("Update Checker: No update available");

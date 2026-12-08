@@ -12,7 +12,6 @@ import {
 import { logger } from "./logger";
 import { ensurePointsStoreIsSortedSet } from "../clientCore/leaderboard";
 import { checkIfMethodShouldOccur } from "../..";
-import { Context } from "hono";
 
 // -----------------------------------------------------------------------------
 // Configuration
@@ -342,8 +341,13 @@ async function userActive(username: string): Promise<boolean> {
 // Cleanup deleted accounts
 // -----------------------------------------------------------------------------
 
-export async function cleanupDeletedAccounts(c: Context): Promise<void> {
-    await checkIfMethodShouldOccur(c);
+export async function cleanupDeletedAccounts(_: unknown): Promise<void> {
+    if (!(await checkIfMethodShouldOccur())) {
+        logger.info(
+            "Cleanup deleted accounts job skipped because bot is disabled."
+        );
+        return;
+    }
 
     const now = Date.now();
 

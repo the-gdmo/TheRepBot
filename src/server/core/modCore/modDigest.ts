@@ -99,7 +99,14 @@ function formatTopTen(entries: DigestEntry[]): string {
  */
 
 export async function modDigestJob(c: Context): Promise<Response> {
-    await checkIfMethodShouldOccur(c);
+    if (!(await checkIfMethodShouldOccur())) {
+        return c.json(
+            {
+                message: "Mod digest job skipped because bot is disabled.",
+            },
+            200
+        );
+    }
 
     const subredditName = context.subredditName;
     const subredditId = context.subredditId;
@@ -115,7 +122,7 @@ export async function modDigestJob(c: Context): Promise<Response> {
                 message:
                     "Cannot run the moderator digest because subreddit context is missing.",
             },
-            500
+            200
         );
     }
 
@@ -521,7 +528,7 @@ export async function modDigestJob(c: Context): Promise<Response> {
             {
                 message: `Moderator digest delivery failed: ${errorMessage}`,
             },
-            500
+            200
         );
     } finally {
         // ---------------------------------------------------------

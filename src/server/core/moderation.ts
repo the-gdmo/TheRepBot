@@ -3,7 +3,7 @@ import { showToast, showForm } from "./request-context";
 import { logger } from "./utils/logger";
 import { reddit, redis } from "@devvit/web/server";
 import type { Context, User } from "@devvit/web/server";
-import type { JsonObject, MenuItemRequest } from "@devvit/web/shared";
+import type { JsonObject, MenuItemRequest, T1 } from "@devvit/web/shared";
 
 type JSONObject = Record<string, any>;
 

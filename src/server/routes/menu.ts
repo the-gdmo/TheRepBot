@@ -68,7 +68,7 @@ for (const [path, handler] of Object.entries(menuHandlers)) {
                         appearance: "neutral",
                     },
                 },
-                500
+                200
             );
         }
     });
@@ -96,7 +96,7 @@ menu.post("/transfer-wiki", async (c) => {
                     appearance: "neutral",
                 },
             },
-            500
+            200
         );
     }
 });

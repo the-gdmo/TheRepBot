@@ -11,7 +11,7 @@ import type { Context } from "hono";
 import { logger } from "../utils/logger";
 
 import { DIGEST_PENDING_KEY, DIGEST_STATS_KEY } from "../utils/digest-stats";
-import { checkIfMethodShouldOccur } from "../..";
+import { getEnabledStatus } from "../utils/common-utilities";
 
 const DIGEST_PREFIX = "repbot:modDigest";
 
@@ -98,16 +98,8 @@ function formatTopTen(entries: DigestEntry[]): string {
  * and leaderboard data remain untouched.
  */
 
+//TODO: disable this completely if redis stats are enabled
 export async function modDigestJob(c: Context): Promise<Response> {
-    if (!(await checkIfMethodShouldOccur())) {
-        return c.json(
-            {
-                message: "Mod digest job skipped because bot is disabled.",
-            },
-            200
-        );
-    }
-
     const subredditName = context.subredditName;
     const subredditId = context.subredditId;
 
@@ -122,6 +114,46 @@ export async function modDigestJob(c: Context): Promise<Response> {
                 message:
                     "Cannot run the moderator digest because subreddit context is missing.",
             },
+            200
+        );
+    }
+
+    const enabledSetting = await getEnabledStatus("enableBot");
+    const botIsEnabled = enabledSetting === "enabled";
+    const botIsDisabled = enabledSetting === "disabled";
+    const redisStatisticsSetting = await getEnabledStatus(
+        "enableRedisStatistics"
+    );
+    const enableRedisStatistics = redisStatisticsSetting === "enabled";
+    const disableRedisStatistics = redisStatisticsSetting === "disabled";
+    const redisStatisticsOnly = botIsDisabled && enableRedisStatistics;
+
+    if (
+        (botIsDisabled && disableRedisStatistics) ||
+        (botIsEnabled && enableRedisStatistics)
+    ) {
+        logger.info(
+            botIsEnabled
+                ? "Mod digest skipped because bot and Redis statistics are enabled."
+                : "Mod digest skipped because bot and Redis statistics are disabled.",
+            { subreddit: subredditName }
+        );
+        return c.json(
+            {
+                message: "Moderator digest skipped for the current settings.",
+            },
+            200
+        );
+    }
+
+    if (!redisStatisticsOnly && !(botIsEnabled && disableRedisStatistics)) {
+        logger.info("Mod digest skipped because settings are unavailable.", {
+            subreddit: subredditName,
+            enabledSetting,
+            redisStatisticsSetting,
+        });
+        return c.json(
+            { message: "Moderator digest skipped because settings are unavailable." },
             200
         );
     }
@@ -224,7 +256,10 @@ export async function modDigestJob(c: Context): Promise<Response> {
                 frequency,
                 lastSentAt: new Date(lastSentAt).toLocaleString("en-US"),
                 nextSendAt: new Date(nextSendAt).toLocaleString("en-US"),
-                timeUntilNextSendSeconds: Math.ceil(remainingMs / 1000),
+                timeUntilNextSendSeconds: Math.ceil(remainingMs / 1000).toLocaleString("en-US"),
+                timeUntilNextSendMinutes: Math.ceil(remainingMs / (60 * 1000)).toLocaleString("en-US"),
+                timeUntilNextSendHours: Math.ceil(remainingMs / (60 * 60 * 1000)).toLocaleString("en-US"),
+                timeUntilNextSendDays: Math.ceil(remainingMs / (24 * 60 * 60 * 1000)).toLocaleString("en-US"),
             });
 
             return c.json(
@@ -403,15 +438,44 @@ export async function modDigestJob(c: Context): Promise<Response> {
             )}`,
         ].join("\n\n");
 
-        // ---------------------------------------------------------
-        // 8. Send or update Mod Mail conversation
-        // ---------------------------------------------------------
-
         const [previousConversationId, previousConversationType] =
             await Promise.all([
                 redis.get(CONVERSATION_KEY),
                 redis.get(CONVERSATION_TYPE_KEY),
             ]);
+
+        const sentAt = Date.now();
+
+        if (redisStatisticsOnly) {
+            const redisWrites: Promise<unknown>[] = [
+                redis.set(LAST_SENT_KEY, sentAt.toString()),
+            ];
+
+            if (previousConversationId) {
+                redisWrites.push(
+                    redis.set(CONVERSATION_TYPE_KEY, DESIRED_CONVERSATION_TYPE),
+                    redis.set(CONVERSATION_KEY, previousConversationId)
+                );
+            }
+
+            await Promise.all(redisWrites);
+            logger.info("Mod digest Redis statistics recorded", {
+                subreddit: subredditName,
+                frequency,
+                totalPoints,
+                moderators: moderators.length,
+                users: users.length,
+                postsCreated,
+            });
+            return c.json(
+                { message: "Mod digest Redis statistics recorded." },
+                200
+            );
+        }
+
+        // ---------------------------------------------------------
+        // 8. Send or update Mod Mail conversation
+        // ---------------------------------------------------------
 
         const modMail = reddit.modMail as ModMailService;
 
@@ -479,8 +543,6 @@ export async function modDigestJob(c: Context): Promise<Response> {
         // ---------------------------------------------------------
         // 9. Mark successful delivery
         // ---------------------------------------------------------
-
-        const sentAt = Date.now();
 
         await Promise.all([
             redis.set(LAST_SENT_KEY, sentAt.toString()),

@@ -2,18 +2,8 @@ import { redis } from "@devvit/web/server";
 import { OnPostSubmitRequest, TriggerResponse } from "@devvit/web/shared";
 import { Context } from "hono";
 import { handleClientPostCreate } from "./handlePostOrComment";
-import { checkIfMethodShouldOccur } from "../../..";
 
 export const onPostCreate = async (c: Context): Promise<Response> => {
-    if (!(await checkIfMethodShouldOccur())) {
-        return c.json(
-            {
-                message: "PostCreate event skipped because bot is disabled.",
-            },
-            200
-        );
-    }
-
     const event = await c.req.json<OnPostSubmitRequest>();
 
     if (!event.post?.id) {

@@ -18,6 +18,7 @@ import {
     findCommandInBody,
     formatMessageOnComment,
     formatMessageOnPost,
+    getEnabledStatus,
     getIgnoredContextType,
     getNotifyMode,
     getSelectSetting,
@@ -25,7 +26,6 @@ import {
     modCommandValue,
     notifyUser,
     ScoreResult,
-    shouldLogConfigurationConflict,
     userCommandValues,
 } from "../../utils/common-utilities";
 import { logger } from "../../utils/logger";
@@ -91,9 +91,12 @@ export async function handleClientPostCreate(event: OnPostSubmitRequest) {
         return;
     }
 
-    const botIsEnabled = (await settings.get<boolean>("enableBot")) ?? true;
-    const enableRedisStatistics =
-        (await settings.get<boolean>("enableRedisStatistics")) ?? false;
+    const enabledSetting = await getEnabledStatus("enableBot");
+    const botIsEnabled = enabledSetting === "enabled";
+    const redisStatisticsEnabled = await getEnabledStatus(
+        "enableRedisStatistics"
+    );
+    const enableRedisStatistics = redisStatisticsEnabled === "enabled";
 
     if (!botIsEnabled && !enableRedisStatistics) {
         logger.info(
@@ -103,17 +106,14 @@ export async function handleClientPostCreate(event: OnPostSubmitRequest) {
     }
 
     if (botIsEnabled && enableRedisStatistics) {
-        if (await shouldLogConfigurationConflict()) {
-            logger.error(
-                `Bot cannot be enabled and have Redis statistics enabled at the same time.`,
-                {},
-                context
-            );
-        }
+        logger.info(
+            `Bot and Redis statistics are enabled, declining post creation handling`
+        );
         return false;
     }
 
-    if (enableRedisStatistics) {
+    if (enableRedisStatistics && !botIsEnabled) {
+        logger.info(`Logging redis data on post creation`);
         const authorName = event.author.name;
 
         let author: User | undefined;
@@ -185,6 +185,7 @@ export async function handleClientPostCreate(event: OnPostSubmitRequest) {
         });
 
         await unrestrictedPostingComment.distinguish(true);
+        await unrestrictedPostingComment.lock();
 
         logger.info(`Awarding not required, sending comment and returning.`);
         return;
@@ -250,6 +251,7 @@ export async function handleClientPostCreate(event: OnPostSubmitRequest) {
         });
 
         await restrictionComment.distinguish(true);
+        await restrictionComment.lock();
         await reddit.remove(postId, false);
 
         logger.info("🚫 Removed post from restricted user", {
@@ -281,6 +283,7 @@ export async function handleClientPostCreate(event: OnPostSubmitRequest) {
     });
 
     await initialRestrictionComment.distinguish(true);
+    await initialRestrictionComment.lock();
 
     await redis.set(lastValidPostKey, event.post.permalink);
     await redis.set(lastValidPostTitleKey, event.post.title);
@@ -302,9 +305,22 @@ export async function handleClientCommentCreate(event: OnCommentCreateRequest) {
         return;
     }
 
-    const botIsEnabled = (await settings.get<boolean>("enableBot")) ?? true;
-    const enableRedisStatistics =
-        (await settings.get<boolean>("enableRedisStatistics")) ?? false;
+    if (isSystemAccount(event.author.name)) return;
+
+    const commentBody = event.comment.body ?? "";
+    const triggerUsed = findCommandInBody(commentBody, await getTriggers());
+
+    if (!triggerUsed) {
+        logger.debug("❌ No valid award command found.");
+        return;
+    }
+
+    const enabledSetting = await getEnabledStatus("enableBot");
+    const botIsEnabled = enabledSetting === "enabled";
+    const redisStatisticsEnabled = await getEnabledStatus(
+        "enableRedisStatistics"
+    );
+    const enableRedisStatistics = redisStatisticsEnabled === "enabled";
 
     if (!botIsEnabled && !enableRedisStatistics) {
         logger.info(
@@ -320,16 +336,6 @@ export async function handleClientCommentCreate(event: OnCommentCreateRequest) {
             commentId: event.comment.id,
             permalink: event.comment.permalink,
         });
-        return;
-    }
-
-    if (isSystemAccount(event.author.name)) return;
-
-    const commentBody = event.comment.body ?? "";
-    const triggerUsed = findCommandInBody(commentBody, await getTriggers());
-
-    if (!triggerUsed) {
-        logger.debug("❌ No valid award command found.");
         return;
     }
 
@@ -427,9 +433,22 @@ export async function handleClientCommentUpdate(event: OnCommentUpdateRequest) {
         return;
     }
 
-    const botIsEnabled = (await settings.get<boolean>("enableBot")) ?? true;
-    const enableRedisStatistics =
-        (await settings.get<boolean>("enableRedisStatistics")) ?? false;
+    if (isSystemAccount(event.author.name)) return;
+
+    const commentBody = event.comment.body ?? "";
+    const triggerUsed = findCommandInBody(commentBody, await getTriggers());
+
+    if (!triggerUsed) {
+        logger.debug("❌ No valid award command found.");
+        return;
+    }
+
+    const enabledSetting = await getEnabledStatus("enableBot");
+    const botIsEnabled = enabledSetting === "enabled";
+    const redisStatisticsEnabled = await getEnabledStatus(
+        "enableRedisStatistics"
+    );
+    const enableRedisStatistics = redisStatisticsEnabled === "enabled";
 
     if (!botIsEnabled && !enableRedisStatistics) {
         logger.info(
@@ -445,16 +464,6 @@ export async function handleClientCommentUpdate(event: OnCommentUpdateRequest) {
             commentId: event.comment.id,
             permalink: event.comment.permalink,
         });
-        return;
-    }
-
-    if (isSystemAccount(event.author.name)) return;
-
-    const commentBody = event.comment.body ?? "";
-    const triggerUsed = findCommandInBody(commentBody, await getTriggers());
-
-    if (!triggerUsed) {
-        logger.debug("❌ No valid award command found.");
         return;
     }
 
@@ -651,7 +660,7 @@ export async function awardPointToUserNormalCommand(
 
     const pointName = (await settings.get<string>("pointName")) ?? "point";
     const pointSymbol = (await settings.get<string>("pointSymbol")) ?? "";
-    const notifySuccess = await getNotifyMode("notifyOnSuccess");
+    const notifySuccess = await getNotifyMode("notifyOnNormalAwardSuccess");
 
     const leaderboard = `https://old.reddit.com/r/${
         event.subreddit.name
@@ -829,9 +838,12 @@ export async function executeUserCommand(
         return false;
     }
 
-    const botIsEnabled = (await settings.get<boolean>("enableBot")) ?? true;
-    const enableRedisStatistics =
-        (await settings.get<boolean>("enableRedisStatistics")) ?? false;
+    const enabledSetting = await getEnabledStatus("enableBot");
+    const botIsEnabled = enabledSetting === "enabled";
+    const redisStatisticsEnabled = await getEnabledStatus(
+        "enableRedisStatistics"
+    );
+    const enableRedisStatistics = redisStatisticsEnabled === "enabled";
 
     if (!botIsEnabled && !enableRedisStatistics) {
         logger.info(
@@ -841,13 +853,6 @@ export async function executeUserCommand(
     }
 
     if (botIsEnabled && enableRedisStatistics) {
-        if (await shouldLogConfigurationConflict()) {
-            logger.error(
-                `Bot cannot be enabled and have Redis statistics enabled at the same time.`,
-                {},
-                context
-            );
-        }
         return false;
     }
 
@@ -1228,9 +1233,12 @@ export async function executeModCommand(
     trigger: string,
     commentTriggerContext: CommentTriggerContext
 ): Promise<boolean> {
-    const botIsEnabled = (await settings.get<boolean>("enableBot")) ?? true;
-    const enableRedisStatistics =
-        (await settings.get<boolean>("enableRedisStatistics")) ?? false;
+    const enabledSetting = await getEnabledStatus("enableBot");
+    const botIsEnabled = enabledSetting === "enabled";
+    const redisStatisticsEnabled = await getEnabledStatus(
+        "enableRedisStatistics"
+    );
+    const enableRedisStatistics = redisStatisticsEnabled === "enabled";
 
     if (!botIsEnabled && !enableRedisStatistics) {
         logger.info(
@@ -1240,13 +1248,6 @@ export async function executeModCommand(
     }
 
     if (botIsEnabled && enableRedisStatistics) {
-        if (await shouldLogConfigurationConflict()) {
-            logger.error(
-                `Bot cannot be enabled and have Redis statistics enabled at the same time.`,
-                {},
-                context
-            );
-        }
         return false;
     }
 
@@ -1533,9 +1534,12 @@ export async function setUserScore(
     newScore: ScoreResult,
     countsAsAward = true
 ): Promise<void> {
-    const botIsEnabled = (await settings.get<boolean>("enableBot")) ?? true;
-    const enableRedisStatistics =
-        (await settings.get<boolean>("enableRedisStatistics")) ?? false;
+    const enabledSetting = await getEnabledStatus("enableBot");
+    const botIsEnabled = enabledSetting === "enabled";
+    const redisStatisticsEnabled = await getEnabledStatus(
+        "enableRedisStatistics"
+    );
+    const enableRedisStatistics = redisStatisticsEnabled === "enabled";
 
     if (!botIsEnabled && !enableRedisStatistics) {
         logger.info(
@@ -1543,13 +1547,6 @@ export async function setUserScore(
         );
         return;
     } else if (botIsEnabled && enableRedisStatistics) {
-        if (await shouldLogConfigurationConflict()) {
-            logger.error(
-                `Bot cannot be enabled and have Redis statistics enabled at the same time.`,
-                {},
-                context
-            );
-        }
         return;
     } else if (enableRedisStatistics) {
         logger.info(

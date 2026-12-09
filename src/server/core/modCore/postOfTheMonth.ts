@@ -1,12 +1,12 @@
 import { Post, reddit, settings } from "@devvit/web/server";
 import { logger } from "../utils/logger";
-import { checkIfMethodShouldOccur } from "../..";
+import { shouldMethodOccur } from "../..";
 import { Context } from "hono";
 
 export async function addPostOfTheMonthFlair(
     c: Context
 ): Promise<Response | undefined> {
-    if (!(await checkIfMethodShouldOccur())) {
+    if (!(await shouldMethodOccur("post-of-the-month"))) {
         return c.json(
             {
                 message:

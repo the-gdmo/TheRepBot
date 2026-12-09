@@ -99,7 +99,9 @@ forms.post("/create-post", async (c) => {
             await post.sticky();
         }
 
-        const commentText = await buildPinnedCommentTextOnLeaderboardPost(subredditName);
+        const commentText = await buildPinnedCommentTextOnLeaderboardPost(
+            subredditName
+        );
 
         // Add and distinguish the explanatory bot comment.
         const botComment = await reddit.submitComment({
@@ -108,6 +110,7 @@ forms.post("/create-post", async (c) => {
         });
 
         await botComment.distinguish(true);
+        await botComment.lock();
 
         if (values.lockBotComment) {
             await botComment.lock();

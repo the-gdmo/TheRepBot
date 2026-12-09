@@ -6,7 +6,7 @@ import {
     redis,
 } from "@devvit/web/server";
 import { checkForUpdates } from "../../upgradeNotify/upgradeNotifier";
-import { checkIfMethodShouldOccur } from "../../..";
+import { shouldMethodOccur } from "../../..";
 
 type ScheduleUpdateCheckRequest = {
     delayMinutes: number;
@@ -18,7 +18,7 @@ type ScheduleUpdateCheckResponse = {
 };
 
 export const handleUpdateCheckJob = async (c: Context): Promise<Response> => {
-    if (!(await checkIfMethodShouldOccur())) {
+    if (!(await shouldMethodOccur("update-check"))) {
         return c.json(
             {
                 message: "Update check job skipped because bot is disabled.",
@@ -52,7 +52,7 @@ export const handleUpdateCheckJob = async (c: Context): Promise<Response> => {
 };
 
 export const runUpdateCheckJob = async (c: Context): Promise<Response> => {
-    if (!(await checkIfMethodShouldOccur())) {
+    if (!(await shouldMethodOccur("run-update-check"))) {
         return c.json(
             {
                 message: "Update check job skipped because bot is disabled.",

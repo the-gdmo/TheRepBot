@@ -7,7 +7,9 @@ import type { JsonObject, MenuItemRequest, T1 } from "@devvit/web/shared";
 
 type JSONObject = Record<string, any>;
 
-export type FormOnSubmitEvent<T extends Record<string, any> = Record<string, any>> = {
+export type FormOnSubmitEvent<
+    T extends Record<string, any> = Record<string, any>
+> = {
     values: T;
     data?: Record<string, unknown>;
 };
@@ -68,9 +70,7 @@ export async function handleCommentPin(
     }
 
     try {
-        const comment = await reddit.getCommentById(
-            event.targetId as T1
-        );
+        const comment = await reddit.getCommentById(event.targetId as T1);
 
         if (!comment) {
             showToast(context, "Comment not found");
@@ -110,6 +110,7 @@ export async function handleCommentPin(
         }
 
         await comment.distinguish(true);
+        await comment.lock();
 
         showToast(context, "Comment pinned successfully");
 

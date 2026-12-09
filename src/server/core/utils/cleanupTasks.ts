@@ -11,7 +11,7 @@ import {
 
 import { logger } from "./logger";
 import { ensurePointsStoreIsSortedSet } from "../clientCore/leaderboard";
-import { checkIfMethodShouldOccur } from "../..";
+import { shouldMethodOccur } from "../..";
 
 // -----------------------------------------------------------------------------
 // Configuration
@@ -342,7 +342,7 @@ async function userActive(username: string): Promise<boolean> {
 // -----------------------------------------------------------------------------
 
 export async function cleanupDeletedAccounts(_: unknown): Promise<void> {
-    if (!(await checkIfMethodShouldOccur())) {
+    if (!(await shouldMethodOccur("cleanup-deleted-accounts"))) {
         logger.info(
             "Cleanup deleted accounts job skipped because bot is disabled."
         );

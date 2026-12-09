@@ -2,10 +2,21 @@ import { OnCommentCreateRequest, TriggerResponse } from "@devvit/web/shared";
 import { Context } from "hono";
 import { commentOnModSuperAwarderLegendOrGuardianReply } from "./legend";
 import { handleClientCommentCreate } from "./handlePostOrComment";
-import { checkIfMethodShouldOccur } from "../../..";
+import { logger } from "../../utils/logger";
+import { getEnabledStatus } from "../../utils/common-utilities";
 
 export const onCommentCreate = async (c: Context): Promise<Response> => {
-    if (!(await checkIfMethodShouldOccur())) {
+    const enabledSetting = await getEnabledStatus("enableBot");
+    const botIsEnabled = enabledSetting === "enabled";
+    const redisStatisticsEnabled = await getEnabledStatus(
+        "enableRedisStatistics"
+    );
+    const enableRedisStatistics = redisStatisticsEnabled === "enabled";
+
+    if (!botIsEnabled && !enableRedisStatistics) {
+        logger.info(
+            "Bot and Redis statistics are disabled, skipping comment creation handling."
+        );
         return c.json(
             {
                 message: "CommentCreate event skipped because bot is disabled.",
@@ -24,6 +35,14 @@ export const onCommentCreate = async (c: Context): Promise<Response> => {
     }
 
     await handleClientCommentCreate(event);
+
+    if (enableRedisStatistics) {
+        return c.json<TriggerResponse>(
+            { message: "CommentCreate event recorded for Redis statistics" },
+            200
+        );
+    }
+
     await commentOnModSuperAwarderLegendOrGuardianReply(event);
 
     return c.json<TriggerResponse>(

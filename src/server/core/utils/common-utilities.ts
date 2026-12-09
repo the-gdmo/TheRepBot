@@ -669,10 +669,16 @@ export async function getSelectSetting(
 }
 
 export type NotifyMode = "none" | "replybypm" | "replybycomment";
+export type BotStatus = "enabled" | "disabled";
 
 export async function getNotifyMode(name: string): Promise<NotifyMode> {
     const mode = await getSelectSetting(name, "none");
     return mode === "replybypm" || mode === "replybycomment" ? mode : "none";
+}
+
+export async function getEnabledStatus(name: string): Promise<BotStatus> {
+    const status = await getSelectSetting(name, "disabled");
+    return status === "enabled" ? "enabled" : "disabled";
 }
 
 /**

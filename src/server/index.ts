@@ -11,12 +11,7 @@ import { menu } from "./routes/menu";
 import { forms } from "./routes/forms";
 import { getRequestListener } from "@hono/node-server";
 import { api } from "./routes/api";
-import {
-    context,
-    createServer,
-    getServerPort,
-    settings,
-} from "@devvit/web/server";
+import { createServer, getServerPort } from "@devvit/web/server";
 import {
     handleNumberFieldHasValidOption,
     handleSelectFieldHasOptionChosen,
@@ -29,39 +24,45 @@ import {
 } from "./routes/validators";
 import { runUpdateCheckJob } from "./core/clientCore/triggers/handleUpdateCheck";
 import { logger } from "./core/utils/logger";
-import { shouldLogConfigurationConflict } from "./core/utils/common-utilities";
+import { getEnabledStatus } from "./core/utils/common-utilities";
 
 const application = new Hono();
-export async function checkIfMethodShouldOccur(): Promise<boolean> {
-    logger.debug("Checking if method should occur");
 
-    const botIsEnabled = (await settings.get<boolean>("enableBot")) ?? true;
-    const enableRedisStatistics =
-        (await settings.get<boolean>("enableRedisStatistics")) ?? false;
+export async function shouldMethodOccur(
+    funcName: string
+): Promise<boolean> {
+    const enabledSetting = await getEnabledStatus("enableBot");
+    const botIsEnabled = enabledSetting === "enabled";
+    const redisStatisticsEnabled = await getEnabledStatus(
+        "enableRedisStatistics"
+    );
+    const botIsDisabled = enabledSetting === "disabled";
+    const redisStatsEnabled = redisStatisticsEnabled === "enabled";
+    const redisStatsDisabled = redisStatisticsEnabled === "disabled";
 
-    if (!botIsEnabled && !enableRedisStatistics) {
+    if (botIsEnabled && redisStatsDisabled) {
         logger.info(
-            "Bot and Redis statistics are disabled, skipping application posting logic."
+            `Bot is enabled and Redis statistics are disabled, proceeding with logic`,
+            { funcName }
         );
+        return true;
+    } else if (botIsEnabled && redisStatsEnabled) {
+        logger.info(`Can't run logic as both bot and redis statistics are enabled`, {
+            funcName,
+        });
         return false;
-    } else if (botIsEnabled && enableRedisStatistics) {
-        if (await shouldLogConfigurationConflict()) {
-            logger.error(
-                "Bot cannot be enabled and have Redis statistics enabled at the same time.",
-                {},
-                context
-            );
-        }
-
+    } else if (botIsDisabled && redisStatsEnabled) {
+        logger.info(`Running redis stats`, {
+            funcName,
+        });
         return false;
-    } else if (enableRedisStatistics) {
+    } else if (botIsDisabled && redisStatsDisabled) {
+        logger.info(`Cannot run any code as bot and redis statistics are disabled`, {
+            funcName,
+        });
         return false;
     }
-
-    logger.info(
-        "Bot is enabled and Redis statistics are disabled, proceeding with application posting logic."
-    );
-    return true;
+    return false;
 }
 
 application.route("/internal/menu", menu);

@@ -44,8 +44,8 @@ async function sendModPM(
             (await reddit.getCurrentSubreddit()).name;
         await reddit.sendPrivateMessage({
             to: `/r/${subreddit}`,
-            subject: "TheRepBot Error Alert",
-            text: message.slice(0, 10_000),
+            subject: "RepBot Error Alert",
+            text: message,
         });
     } catch (e) {
         console.error("Logger: Failed to send Reddit PM:", e);

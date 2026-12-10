@@ -2254,48 +2254,8 @@ export async function getCanonicalLeaderboardScores(
     return normalizedEntries.slice(0, leaderboardSize);
 }
 
+// Figure out how to make this properly update page permissions
 export async function updateLeaderboard(c: Context): Promise<Response> {
-    const redisStatisticsSetting = await getEnabledStatus(
-        "enableRedisStatistics"
-    );
-    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
-
-    logger.debug(`Are redis statistics enabled?`, {
-        redisStatsEnabled: redisStatisticsEnabled,
-    });
-
-    if (redisStatisticsEnabled) {
-        logger.info(`Redis stats enabled, not updating leaderboard`);
-
-        return c.json(
-            {
-                message:
-                    "Update leaderboard job skipped because redis statistics are enabled",
-            },
-            500
-        );
-    }
-
-    const startedAt = Date.now();
-    let step = "initialization";
-    let stepStartedAt = Date.now();
-
-    const startStep = (
-        name: string,
-        details: Record<string, unknown> = {}
-    ): void => {
-        step = name;
-        stepStartedAt = Date.now();
-        logger.info(`Leaderboard: START - ${name}`, { ...details });
-    };
-
-    const completeStep = (details: Record<string, unknown> = {}): void => {
-        logger.info(`Leaderboard: COMPLETE - ${step}`, {
-            durationMs: Date.now() - stepStartedAt,
-            ...details,
-        });
-    };
-
     const readSetting = async <T>(key: string): Promise<T | undefined> => {
         startStep(`loading setting: ${key}`, { key });
 
@@ -2337,10 +2297,44 @@ export async function updateLeaderboard(c: Context): Promise<Response> {
         }
     };
 
+    const redisStatisticsSetting = await getEnabledStatus(
+        "enableRedisStatistics"
+    );
+    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
     const settingLeaderboardName = await readSetting<string>("leaderboardName");
-    const wikiPageName = settingLeaderboardName || "leaderboard";
     const currentSubreddit = await reddit.getCurrentSubreddit();
     const subredditName = currentSubreddit?.name;
+    const wikiPageName = settingLeaderboardName || "leaderboard";
+
+    if (redisStatisticsEnabled) {
+        await redis.set(
+            leaderboardWikiImportKey(subredditName, wikiPageName),
+            new Date().toISOString()
+        );
+    }
+    //implement early return if
+    const startedAt = Date.now();
+    let step = "initialization";
+    let stepStartedAt = Date.now();
+
+    const startStep = (
+        name: string,
+        details: Record<string, unknown> = {}
+    ): void => {
+        step = name;
+        stepStartedAt = Date.now();
+
+        logger.info(`🏁 Leaderboard: START - ${name}`, {
+            ...details,
+        });
+    };
+
+    const completeStep = (details: Record<string, unknown> = {}): void => {
+        logger.info(`✅ Leaderboard: COMPLETE - ${step}`, {
+            durationMs: Date.now() - stepStartedAt,
+            ...details,
+        });
+    };
 
     try {
         logger.info("🏆 Starting leaderboard update", {
@@ -2386,6 +2380,9 @@ export async function updateLeaderboard(c: Context): Promise<Response> {
         startStep("resolving subreddit name");
 
         logger.info("🔍 Retrieving current subreddit name");
+
+        const currentSubreddit = await reddit.getCurrentSubreddit();
+        const subredditName = currentSubreddit?.name;
 
         if (!subredditName || typeof subredditName !== "string") {
             throw new Error(
@@ -2445,39 +2442,6 @@ export async function updateLeaderboard(c: Context): Promise<Response> {
         }
 
         // ---------------------------------------------------------
-        const redisStatisticsSetting = await getEnabledStatus(
-            "enableRedisStatistics"
-        );
-        const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
-
-        if (redisStatisticsEnabled) {
-            const importKey = leaderboardWikiImportKey(
-                subredditName,
-                wikiPageName
-            );
-            const recordedAt = new Date().toISOString();
-            await redis.set(importKey, recordedAt);
-
-            logger.info(
-                "Leaderboard Redis statistics recorded; wiki update skipped",
-                {
-                    subredditName,
-                    wikiPageName,
-                    redisKey: importKey,
-                    recordedAt,
-                    mode,
-                    durationMs: Date.now() - startedAt,
-                }
-            );
-
-            return c.json(
-                {
-                    message:
-                        "Leaderboard Redis statistics recorded; wiki update skipped.",
-                },
-                200
-            );
-        }
         // Retrieve existing wiki page
         // ---------------------------------------------------------
 
@@ -2707,78 +2671,208 @@ export async function updateLeaderboard(c: Context): Promise<Response> {
             completeStep();
         }
 
-        // Apply the configured visibility/edit policy after the page exists and
-        // its content is current. Fetch settings separately so verification
-        // reads the latest server state rather than the WikiPage snapshot.
-        const permissionLevels: Record<string, number> = {
-            subredditpermissions: 0,
-            approvedcontributorsonly: 1,
-            modonly: 2,
-        };
-        const correctPermissionLevel = permissionLevels[mode] ?? 2;
+        // // ---------------------------------------------------------
+        // // Determine wiki permissions
+        // // ---------------------------------------------------------
 
-        if (!(mode in permissionLevels)) {
-            logger.warn(
-                "⚠️ Unknown leaderboard mode. Defaulting to mod only.",
-                {
-                    mode,
-                }
-            );
-        }
+        // startStep("determining wiki permission level", {
+        //     mode,
+        // });
 
-        startStep("retrieving current leaderboard wiki permissions", {
-            wikiPageName,
-            wikiVersion: currentWikiPage.wikiVersion,
-        });
-        const currentSettings = await currentWikiPage.getSettings();
-        completeStep({
-            permLevel: currentSettings.permLevel,
-            listed: currentSettings.listed,
-        });
+        // let correctPermissionLevel: number;
 
-        if (
-            currentSettings.permLevel !== correctPermissionLevel ||
-            currentSettings.listed !== true
-        ) {
-            startStep("updating leaderboard wiki permissions", {
-                wikiPageName,
-                wikiVersion: currentWikiPage.wikiVersion,
-                permLevel: correctPermissionLevel,
-                listed: true,
-            });
-            await reddit.updateWikiPageSettings({
-                subredditName,
-                page: wikiPageName,
-                listed: true,
-                permLevel: correctPermissionLevel,
-                wikiVersion: currentWikiPage.wikiVersion,
-            });
-            completeStep();
+        // switch (mode) {
+        //     case "subredditpermissions":
+        //         correctPermissionLevel = 0;
+        //         break;
 
-            startStep("verifying leaderboard wiki permissions", {
-                wikiPageName,
-                wikiVersion: currentWikiPage.wikiVersion,
-            });
-            const verifiedSettings = await currentWikiPage.getSettings();
-            if (
-                verifiedSettings.permLevel !== correctPermissionLevel ||
-                verifiedSettings.listed !== true
-            ) {
-                throw new Error(
-                    `Wiki permissions for "${wikiPageName}" were not applied. ` +
-                        `Expected permLevel=${correctPermissionLevel}, listed=true; ` +
-                        `received permLevel=${verifiedSettings.permLevel}, listed=${verifiedSettings.listed}.`
-                );
-            }
-            completeStep({
-                permLevel: verifiedSettings.permLevel,
-                listed: verifiedSettings.listed,
-            });
-        }
+        //     case "approvedcontributorsonly":
+        //         correctPermissionLevel = 1;
+        //         break;
+
+        //     case "modonly":
+        //         correctPermissionLevel = 2;
+        //         break;
+
+        //     default:
+        //         logger.warn(
+        //             "⚠️ Unknown leaderboard mode. Defaulting to mod only.",
+        //             {
+        //                 mode,
+        //             }
+        //         );
+
+        //         correctPermissionLevel = 2;
+        //         break;
+        // }
+
+        // logger.info("🔐 Target wiki permissions determined", {
+        //     mode,
+        //     correctPermissionLevel,
+        //     wikiPageName,
+        // });
+
+        // completeStep();
+
+        // // ---------------------------------------------------------
+        // // Validate current wiki page
+        // // ---------------------------------------------------------
+
+        // if (!currentWikiPage) {
+        //     throw new Error(
+        //         `Failed to create or retrieve wiki page "${wikiPageName}".`
+        //     );
+        // }
+
+        // // ---------------------------------------------------------
+        // // Retrieve current wiki permissions
+        // // ---------------------------------------------------------
+
+        // startStep("retrieving current wiki page permissions", {
+        //     wikiPageName,
+        //     wikiVersion: currentWikiPage.wikiVersion,
+        // });
+
+        // const wikiPageSettings = await currentWikiPage.getSettings();
+
+        // const currentPermLevel = wikiPageSettings.permLevel;
+        // const currentListed = wikiPageSettings.listed;
+
+        // logger.info("🔐 Current leaderboard wiki settings retrieved", {
+        //     wikiPageName,
+        //     currentPermLevel,
+        //     currentListed,
+        //     correctPermissionLevel,
+        // });
+
+        // completeStep();
+
+        // // ---------------------------------------------------------
+        // // Compare permissions
+        // // ---------------------------------------------------------
+
+        // startStep("comparing wiki page permissions");
+
+        // const needsSettingsUpdate =
+        //     currentPermLevel !== correctPermissionLevel || !currentListed;
+
+        // logger.info("🔍 Wiki permission comparison", {
+        //     needsUpdate: needsSettingsUpdate,
+        //     currentPermLevel,
+        //     requiredPermLevel: correctPermissionLevel,
+        //     currentListed,
+        //     requiredListed: true,
+        //     permissionMatches: currentPermLevel === correctPermissionLevel,
+        //     listedMatches: currentListed === true,
+        // });
+
+        // completeStep({
+        //     needsSettingsUpdate,
+        // });
+
+        // // ---------------------------------------------------------
+        // // Update wiki permissions
+        // // ---------------------------------------------------------
+
+        // if (needsSettingsUpdate) {
+        //     startStep("updating leaderboard wiki page permissions", {
+        //         wikiPageName,
+        //         mode,
+        //         currentPermLevel,
+        //         correctPermissionLevel,
+        //         currentListed,
+        //         wikiVersion: currentWikiPage.wikiVersion,
+        //     });
+
+        //     logger.info("🔐 Sending wiki page settings update request", {
+        //         subredditName,
+        //         wikiPageName,
+        //         listed: true,
+        //         permLevel: correctPermissionLevel,
+        //         wikiVersion: currentWikiPage.wikiVersion,
+        //     });
+
+        //     await reddit.updateWikiPageSettings({
+        //         subredditName,
+        //         page: wikiPageName,
+        //         listed: true,
+        //         permLevel: correctPermissionLevel,
+        //         wikiVersion: currentWikiPage.wikiVersion,
+        //     });
+
+        //     logger.info("✅ Wiki page settings update request completed", {
+        //         wikiPageName,
+        //         correctPermissionLevel,
+        //     });
+
+        //     completeStep();
+
+        //     // -----------------------------------------------------
+        //     // Verify updated settings
+        //     // -----------------------------------------------------
+
+        //     startStep("verifying updated wiki page permissions");
+
+        //     const verifiedSettings = await currentWikiPage.getSettings();
+
+        //     logger.info("🔎 Wiki permission verification result", {
+        //         wikiPageName,
+        //         expectedPermLevel: correctPermissionLevel,
+        //         actualPermLevel: verifiedSettings.permLevel,
+        //         expectedListed: true,
+        //         actualListed: verifiedSettings.listed,
+        //     });
+
+        //     const permissionsCorrect =
+        //         verifiedSettings.permLevel === correctPermissionLevel &&
+        //         verifiedSettings.listed === true;
+
+        //     if (!permissionsCorrect) {
+        //         logger.error(
+        //             `Wiki permission verification failed. ` +
+        //                 `Expected permLevel=${correctPermissionLevel}, listed=true. ` +
+        //                 `Received permLevel=${verifiedSettings.permLevel}, listed=${verifiedSettings.listed}.`
+        //         );
+        //         return c.json(
+        //             {
+        //                 message:
+        //                     "Failed to verify updated leaderboard wiki permissions",
+        //                 expectedPermLevel: correctPermissionLevel,
+        //                 actualPermLevel: verifiedSettings.permLevel,
+        //                 expectedListed: true,
+        //                 actualListed: verifiedSettings.listed,
+        //             },
+        //             500
+        //         );
+        //     }
+
+        //     logger.info(
+        //         "✅ Leaderboard wiki permissions successfully verified"
+        //     );
+
+        //     completeStep();
+        // } else {
+        //     logger.info(
+        //         "🔐 Leaderboard wiki permissions already correct. No update required.",
+        //         {
+        //             wikiPageName,
+        //             currentPermLevel,
+        //             correctPermissionLevel,
+        //             currentListed,
+        //         }
+        //     );
+        // }
 
         // ---------------------------------------------------------
         // Finished
         // ---------------------------------------------------------
+
+        await reddit.updateWikiPage({
+            subredditName,
+            page: wikiPageName,
+            content: wikiContents,
+            reason: "Updated leaderboard",
+        });
 
         logger.info("🎉 Leaderboard update completed successfully", {
             subredditName,
@@ -2819,7 +2913,7 @@ export async function updateLeaderboard(c: Context): Promise<Response> {
                 message: "Failed to update leaderboard",
                 step,
             },
-            200
+            500
         );
     }
 }
@@ -2838,26 +2932,6 @@ export function modInfoTemplate(subredditName: string): string {
 }
 
 export async function modInfoJob(c: Context): Promise<Response> {
-    const redisStatisticsSetting = await getEnabledStatus(
-        "enableRedisStatistics"
-    );
-    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
-
-    if (redisStatisticsEnabled) {
-        const subreddit = await reddit.getCurrentSubreddit();
-        logger.info("Mod info Redis statistics mode; wiki update skipped", {
-            subredditName: subreddit.name,
-            wikiPageName: "RepBot/modinfo",
-        });
-        return c.json(
-            {
-                message:
-                    "Mod info job skipped because redis statistics are enabled",
-            },
-            200
-        );
-    }
-
     const subreddit = await reddit.getCurrentSubreddit();
     const subredditName = subreddit.name;
     const safeWiki = new SafeWikiClient(reddit);
@@ -2910,6 +2984,6 @@ export async function modInfoJob(c: Context): Promise<Response> {
             error: String(err),
         });
 
-        return c.json({ message: "Failed to update mod info wiki page" }, 200);
+        return c.json({ message: "Failed to update mod info wiki page" }, 500);
     }
 }

@@ -6,7 +6,8 @@ import {
     redis,
 } from "@devvit/web/server";
 import { checkForUpdates } from "../../upgradeNotify/upgradeNotifier";
-import { shouldMethodOccur } from "../../..";
+import { UPGRADE_NOTIFIER_JOB } from "../constants";
+import { getEnabledStatus } from "../../utils/common-utilities";
 
 type ScheduleUpdateCheckRequest = {
     delayMinutes: number;
@@ -18,10 +19,22 @@ type ScheduleUpdateCheckResponse = {
 };
 
 export const handleUpdateCheckJob = async (c: Context): Promise<Response> => {
-    if (!(await shouldMethodOccur("update-check"))) {
+    const redisStatisticsSetting = await getEnabledStatus(
+        "enableRedisStatistics"
+    );
+    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+
+    if (redisStatisticsEnabled) {
+        const jobs = await scheduler.listJobs();
+        const upgradeNotifierJob = jobs.filter(
+            (job) => job.name === UPGRADE_NOTIFIER_JOB
+        );
+        upgradeNotifierJob.map(
+            async (job) => await redis.set("update-check-job", job.id)
+        );
         return c.json(
             {
-                message: "Update check job skipped because bot is disabled.",
+                message: "Update check job skipped because redis statistics are enabled",
             },
             200
         );
@@ -52,10 +65,15 @@ export const handleUpdateCheckJob = async (c: Context): Promise<Response> => {
 };
 
 export const runUpdateCheckJob = async (c: Context): Promise<Response> => {
-    if (!(await shouldMethodOccur("run-update-check"))) {
+    const redisStatisticsSetting = await getEnabledStatus(
+        "enableRedisStatistics"
+    );
+    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+    if (redisStatisticsEnabled) {
         return c.json(
             {
-                message: "Update check job skipped because bot is disabled.",
+                message:
+                    "Update check job skipped because redis stats are enabled",
             },
             200
         );

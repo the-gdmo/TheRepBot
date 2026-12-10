@@ -5,7 +5,7 @@ import { POINTS_STORE_KEY } from "../utils/redisKeys";
 import { getSubredditName, SafeWikiClient } from "../utils/utility";
 import { Context } from "hono";
 import { specialCharRegex } from "./constants";
-import { shouldMethodOccur } from "../..";
+import { getEnabledStatus } from "../utils/common-utilities";
 
 export function capitalize(word: string): string {
     return word.charAt(0).toUpperCase() + word.slice(1);
@@ -2255,18 +2255,28 @@ export async function getCanonicalLeaderboardScores(
 }
 
 export async function updateLeaderboard(c: Context): Promise<Response> {
-    if (!(await shouldMethodOccur("update-leaderboard"))) {
+    const redisStatisticsSetting = await getEnabledStatus(
+        "enableRedisStatistics"
+    );
+    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+
+    logger.debug(`Are redis statistics enabled?`, {
+        redisStatsEnabled: redisStatisticsEnabled,
+    });
+
+    if (redisStatisticsEnabled) {
+        logger.info(`Redis stats enabled, not updating leaderboard`);
+
         return c.json(
             {
                 message:
-                    "Update leaderboard job skipped because bot is disabled.",
+                    "Update leaderboard job skipped because redis statistics are enabled",
             },
-            200
+            500
         );
     }
 
     const startedAt = Date.now();
-
     let step = "initialization";
     let stepStartedAt = Date.now();
 
@@ -2276,18 +2286,61 @@ export async function updateLeaderboard(c: Context): Promise<Response> {
     ): void => {
         step = name;
         stepStartedAt = Date.now();
-
-        logger.info(`🏁 Leaderboard: START - ${name}`, {
-            ...details,
-        });
+        logger.info(`Leaderboard: START - ${name}`, { ...details });
     };
 
     const completeStep = (details: Record<string, unknown> = {}): void => {
-        logger.info(`✅ Leaderboard: COMPLETE - ${step}`, {
+        logger.info(`Leaderboard: COMPLETE - ${step}`, {
             durationMs: Date.now() - stepStartedAt,
             ...details,
         });
     };
+
+    const readSetting = async <T>(key: string): Promise<T | undefined> => {
+        startStep(`loading setting: ${key}`, { key });
+
+        logger.info("⚙️ Reading leaderboard setting", {
+            key,
+        });
+
+        try {
+            const value = await settings.get<T>(key);
+
+            logger.info("✅ Leaderboard setting retrieved", {
+                key,
+                configured: value !== undefined && value !== null,
+                valueType: typeof value,
+                durationMs: Date.now() - stepStartedAt,
+            });
+
+            completeStep({
+                key,
+                configured: value !== undefined && value !== null,
+            });
+
+            return value;
+        } catch (error) {
+            logger.error("❌ Failed to retrieve leaderboard setting", {
+                key,
+                durationMs: Date.now() - stepStartedAt,
+                error:
+                    error instanceof Error
+                        ? {
+                              name: error.name,
+                              message: error.message,
+                              stack: error.stack,
+                          }
+                        : String(error),
+            });
+
+            throw error;
+        }
+    };
+
+    const settingLeaderboardName = await readSetting<string>("leaderboardName");
+    const wikiPageName = settingLeaderboardName || "leaderboard";
+    const currentSubreddit = await reddit.getCurrentSubreddit();
+    const subredditName = currentSubreddit?.name;
 
     try {
         logger.info("🏆 Starting leaderboard update", {
@@ -2314,54 +2367,9 @@ export async function updateLeaderboard(c: Context): Promise<Response> {
         // Read settings individually for precise error tracking
         // ---------------------------------------------------------
 
-        const readSetting = async <T>(key: string): Promise<T | undefined> => {
-            startStep(`loading setting: ${key}`, { key });
-
-            logger.info("⚙️ Reading leaderboard setting", {
-                key,
-            });
-
-            try {
-                const value = await settings.get<T>(key);
-
-                logger.info("✅ Leaderboard setting retrieved", {
-                    key,
-                    configured: value !== undefined && value !== null,
-                    valueType: typeof value,
-                    durationMs: Date.now() - stepStartedAt,
-                });
-
-                completeStep({
-                    key,
-                    configured: value !== undefined && value !== null,
-                });
-
-                return value;
-            } catch (error) {
-                logger.error("❌ Failed to retrieve leaderboard setting", {
-                    key,
-                    durationMs: Date.now() - stepStartedAt,
-                    error:
-                        error instanceof Error
-                            ? {
-                                  name: error.name,
-                                  message: error.message,
-                                  stack: error.stack,
-                              }
-                            : String(error),
-                });
-
-                throw error;
-            }
-        };
-
         const settingPointName = await readSetting<string>("pointName");
 
         const leaderboardMode = await readSetting<string>("leaderboardMode");
-
-        const settingLeaderboardName = await readSetting<string>(
-            "leaderboardName"
-        );
 
         const settingLeaderboardSize = await readSetting<number>(
             "leaderboardSize"
@@ -2378,9 +2386,6 @@ export async function updateLeaderboard(c: Context): Promise<Response> {
         startStep("resolving subreddit name");
 
         logger.info("🔍 Retrieving current subreddit name");
-
-        const currentSubreddit = await reddit.getCurrentSubreddit();
-        const subredditName = currentSubreddit?.name;
 
         if (!subredditName || typeof subredditName !== "string") {
             throw new Error(
@@ -2403,7 +2408,6 @@ export async function updateLeaderboard(c: Context): Promise<Response> {
         // ---------------------------------------------------------
 
         const pointName = settingPointName || "point";
-        const wikiPageName = settingLeaderboardName || "leaderboard";
 
         const leaderboardSize =
             typeof settingLeaderboardSize === "number" &&
@@ -2441,6 +2445,39 @@ export async function updateLeaderboard(c: Context): Promise<Response> {
         }
 
         // ---------------------------------------------------------
+        const redisStatisticsSetting = await getEnabledStatus(
+            "enableRedisStatistics"
+        );
+        const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+
+        if (redisStatisticsEnabled) {
+            const importKey = leaderboardWikiImportKey(
+                subredditName,
+                wikiPageName
+            );
+            const recordedAt = new Date().toISOString();
+            await redis.set(importKey, recordedAt);
+
+            logger.info(
+                "Leaderboard Redis statistics recorded; wiki update skipped",
+                {
+                    subredditName,
+                    wikiPageName,
+                    redisKey: importKey,
+                    recordedAt,
+                    mode,
+                    durationMs: Date.now() - startedAt,
+                }
+            );
+
+            return c.json(
+                {
+                    message:
+                        "Leaderboard Redis statistics recorded; wiki update skipped.",
+                },
+                200
+            );
+        }
         // Retrieve existing wiki page
         // ---------------------------------------------------------
 
@@ -2801,10 +2838,21 @@ export function modInfoTemplate(subredditName: string): string {
 }
 
 export async function modInfoJob(c: Context): Promise<Response> {
-    if (!(await shouldMethodOccur("mod-info"))) {
+    const redisStatisticsSetting = await getEnabledStatus(
+        "enableRedisStatistics"
+    );
+    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+
+    if (redisStatisticsEnabled) {
+        const subreddit = await reddit.getCurrentSubreddit();
+        logger.info("Mod info Redis statistics mode; wiki update skipped", {
+            subredditName: subreddit.name,
+            wikiPageName: "RepBot/modinfo",
+        });
         return c.json(
             {
-                message: "Mod info job skipped because bot is disabled",
+                message:
+                    "Mod info job skipped because redis statistics are enabled",
             },
             200
         );

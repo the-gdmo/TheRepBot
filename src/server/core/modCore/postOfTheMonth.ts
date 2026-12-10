@@ -1,16 +1,21 @@
 import { Post, reddit, settings } from "@devvit/web/server";
 import { logger } from "../utils/logger";
-import { shouldMethodOccur } from "../..";
 import { Context } from "hono";
+import { getEnabledStatus } from "../utils/common-utilities";
 
 export async function addPostOfTheMonthFlair(
     c: Context
 ): Promise<Response | undefined> {
-    if (!(await shouldMethodOccur("post-of-the-month"))) {
+    const redisStatisticsSetting = await getEnabledStatus(
+        "enableRedisStatistics"
+    );
+    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+
+    if (redisStatisticsEnabled) {
         return c.json(
             {
                 message:
-                    "Update leaderboard job skipped because bot is disabled.",
+                    "Update leaderboard job skipped because redis statistics are enabled",
             },
             200
         );

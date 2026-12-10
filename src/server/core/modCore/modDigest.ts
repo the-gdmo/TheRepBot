@@ -112,48 +112,8 @@ export async function modDigestJob(c: Context): Promise<Response> {
         return c.json(
             {
                 message:
-                    "Cannot run the moderator digest because subreddit context is missing.",
+                    "Cannot run mod digest job because subreddit context is missing.",
             },
-            200
-        );
-    }
-
-    const enabledSetting = await getEnabledStatus("enableBot");
-    const botIsEnabled = enabledSetting === "enabled";
-    const botIsDisabled = enabledSetting === "disabled";
-    const redisStatisticsSetting = await getEnabledStatus(
-        "enableRedisStatistics"
-    );
-    const enableRedisStatistics = redisStatisticsSetting === "enabled";
-    const disableRedisStatistics = redisStatisticsSetting === "disabled";
-    const redisStatisticsOnly = botIsDisabled && enableRedisStatistics;
-
-    if (
-        (botIsDisabled && disableRedisStatistics) ||
-        (botIsEnabled && enableRedisStatistics)
-    ) {
-        logger.info(
-            botIsEnabled
-                ? "Mod digest skipped because bot and Redis statistics are enabled."
-                : "Mod digest skipped because bot and Redis statistics are disabled.",
-            { subreddit: subredditName }
-        );
-        return c.json(
-            {
-                message: "Moderator digest skipped for the current settings.",
-            },
-            200
-        );
-    }
-
-    if (!redisStatisticsOnly && !(botIsEnabled && disableRedisStatistics)) {
-        logger.info("Mod digest skipped because settings are unavailable.", {
-            subreddit: subredditName,
-            enabledSetting,
-            redisStatisticsSetting,
-        });
-        return c.json(
-            { message: "Moderator digest skipped because settings are unavailable." },
             200
         );
     }
@@ -256,10 +216,18 @@ export async function modDigestJob(c: Context): Promise<Response> {
                 frequency,
                 lastSentAt: new Date(lastSentAt).toLocaleString("en-US"),
                 nextSendAt: new Date(nextSendAt).toLocaleString("en-US"),
-                timeUntilNextSendSeconds: Math.ceil(remainingMs / 1000).toLocaleString("en-US"),
-                timeUntilNextSendMinutes: Math.ceil(remainingMs / (60 * 1000)).toLocaleString("en-US"),
-                timeUntilNextSendHours: Math.ceil(remainingMs / (60 * 60 * 1000)).toLocaleString("en-US"),
-                timeUntilNextSendDays: Math.ceil(remainingMs / (24 * 60 * 60 * 1000)).toLocaleString("en-US"),
+                timeUntilNextSendSeconds: Math.ceil(
+                    remainingMs / 1000
+                ).toLocaleString("en-US"),
+                timeUntilNextSendMinutes: Math.ceil(
+                    remainingMs / (60 * 1000)
+                ).toLocaleString("en-US"),
+                timeUntilNextSendHours: Math.ceil(
+                    remainingMs / (60 * 60 * 1000)
+                ).toLocaleString("en-US"),
+                timeUntilNextSendDays: Math.ceil(
+                    remainingMs / (24 * 60 * 60 * 1000)
+                ).toLocaleString("en-US"),
             });
 
             return c.json(
@@ -446,7 +414,12 @@ export async function modDigestJob(c: Context): Promise<Response> {
 
         const sentAt = Date.now();
 
-        if (redisStatisticsOnly) {
+        const redisStatisticsSetting = await getEnabledStatus(
+                "enableRedisStatistics"
+            );
+            const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+
+        if (redisStatisticsEnabled) {
             const redisWrites: Promise<unknown>[] = [
                 redis.set(LAST_SENT_KEY, sentAt.toString()),
             ];
@@ -459,7 +432,7 @@ export async function modDigestJob(c: Context): Promise<Response> {
             }
 
             await Promise.all(redisWrites);
-            logger.info("Mod digest Redis statistics recorded", {
+            logger.info("Mod digest Redis statistics recorded, returning", {
                 subreddit: subredditName,
                 frequency,
                 totalPoints,

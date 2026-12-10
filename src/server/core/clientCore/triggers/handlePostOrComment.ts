@@ -91,29 +91,17 @@ export async function handleClientPostCreate(event: OnPostSubmitRequest) {
         return;
     }
 
-    const enabledSetting = await getEnabledStatus("enableBot");
-    const botIsEnabled = enabledSetting === "enabled";
-    const redisStatisticsEnabled = await getEnabledStatus(
+    logger.info("Content Create: PostCreate", {
+        postId: event.post.id,
+        author: event.author.name,
+    });
+
+    const redisStatisticsSetting = await getEnabledStatus(
         "enableRedisStatistics"
     );
-    const enableRedisStatistics = redisStatisticsEnabled === "enabled";
+    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
 
-    if (!botIsEnabled && !enableRedisStatistics) {
-        logger.info(
-            "Bot and Redis statistics are disabled, skipping post creation handling."
-        );
-        return;
-    }
-
-    if (botIsEnabled && enableRedisStatistics) {
-        logger.info(
-            `Bot and Redis statistics are enabled, declining post creation handling`
-        );
-        return false;
-    }
-
-    if (enableRedisStatistics && !botIsEnabled) {
-        logger.info(`Logging redis data on post creation`);
+    if (redisStatisticsEnabled) {
         const authorName = event.author.name;
 
         let author: User | undefined;
@@ -139,26 +127,23 @@ export async function handleClientPostCreate(event: OnPostSubmitRequest) {
         await redis.set(restrictedUserKey, "1");
         await redis.set(awardsRequiredKey, "0");
 
-        logger.info(`Set keys for redis tracking on new post`, {
-            author: authorName,
-            postId: event.post.id,
-            permalink: event.post.permalink,
-        });
         return;
     }
 
-    console.log(
-        `Content Create: PostCreate ${event.post.id} by ${event.author.name}`
-    );
+    // Count every submitted post, including posts from system accounts. Keep
+    // this before the Redis-statistics-only exit so the digest remains current.
+    const botEnabled = await getEnabledStatus("enableBot");
+    const botIsEnabled = botEnabled === "enabled";
 
-    // Count every post, including mod/exempt and later-removed posts.
-    try {
-        await recordDigestPost();
-    } catch (error) {
-        logger.error("Could not record post-creation digest statistic", {
-            postId: event.post.id,
-            error,
-        });
+    if (botIsEnabled) {
+        try {
+            await recordDigestPost();
+        } catch (error) {
+            logger.error("Could not record post-creation digest statistic", {
+                postId: event.post.id,
+                error,
+            });
+        }
     }
 
     if (isSystemAccount(event.author.name)) return;
@@ -315,27 +300,14 @@ export async function handleClientCommentCreate(event: OnCommentCreateRequest) {
         return;
     }
 
-    const enabledSetting = await getEnabledStatus("enableBot");
-    const botIsEnabled = enabledSetting === "enabled";
-    const redisStatisticsEnabled = await getEnabledStatus(
+    const redisStatisticsSetting = await getEnabledStatus(
         "enableRedisStatistics"
     );
-    const enableRedisStatistics = redisStatisticsEnabled === "enabled";
+    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
 
-    if (!botIsEnabled && !enableRedisStatistics) {
-        logger.info(
-            "Bot and Redis statistics are disabled, skipping post creation handling."
-        );
-        return;
-    }
-
-    if (enableRedisStatistics) {
+    if (redisStatisticsEnabled) {
         const handledKey = `commentCommandHandled:${event.comment.id}`;
         await redis.set(handledKey, "1");
-        logger.info(`Marked comment as handled for Redis statistics tracking`, {
-            commentId: event.comment.id,
-            permalink: event.comment.permalink,
-        });
         return;
     }
 
@@ -443,27 +415,14 @@ export async function handleClientCommentUpdate(event: OnCommentUpdateRequest) {
         return;
     }
 
-    const enabledSetting = await getEnabledStatus("enableBot");
-    const botIsEnabled = enabledSetting === "enabled";
-    const redisStatisticsEnabled = await getEnabledStatus(
+    const redisStatisticsSetting = await getEnabledStatus(
         "enableRedisStatistics"
     );
-    const enableRedisStatistics = redisStatisticsEnabled === "enabled";
+    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
 
-    if (!botIsEnabled && !enableRedisStatistics) {
-        logger.info(
-            "Bot and Redis statistics are disabled, skipping post creation handling."
-        );
-        return;
-    }
-
-    if (enableRedisStatistics) {
+    if (redisStatisticsEnabled) {
         const handledKey = `commentCommandHandled:${event.comment.id}`;
         await redis.set(handledKey, "1");
-        logger.info(`Marked comment as handled for Redis statistics`, {
-            commentId: event.comment.id,
-            permalink: event.comment.permalink,
-        });
         return;
     }
 
@@ -838,31 +797,14 @@ export async function executeUserCommand(
         return false;
     }
 
-    const enabledSetting = await getEnabledStatus("enableBot");
-    const botIsEnabled = enabledSetting === "enabled";
-    const redisStatisticsEnabled = await getEnabledStatus(
+    const redisStatisticsSetting = await getEnabledStatus(
         "enableRedisStatistics"
     );
-    const enableRedisStatistics = redisStatisticsEnabled === "enabled";
+    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
 
-    if (!botIsEnabled && !enableRedisStatistics) {
-        logger.info(
-            "Bot and Redis statistics are disabled, skipping post creation handling."
-        );
-        return false;
-    }
-
-    if (botIsEnabled && enableRedisStatistics) {
-        return false;
-    }
-
-    if (enableRedisStatistics) {
+    if (redisStatisticsEnabled) {
         const handledKey = `commentCommandHandled:${event.comment.id}`;
         await redis.set(handledKey, "1");
-        logger.info(`Marked comment as handled for Redis statistics`, {
-            commentId: event.comment.id,
-            permalink: event.comment.permalink,
-        });
         return false;
     }
 
@@ -1233,21 +1175,12 @@ export async function executeModCommand(
     trigger: string,
     commentTriggerContext: CommentTriggerContext
 ): Promise<boolean> {
-    const enabledSetting = await getEnabledStatus("enableBot");
-    const botIsEnabled = enabledSetting === "enabled";
-    const redisStatisticsEnabled = await getEnabledStatus(
+    const redisStatisticsSetting = await getEnabledStatus(
         "enableRedisStatistics"
     );
-    const enableRedisStatistics = redisStatisticsEnabled === "enabled";
+    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
 
-    if (!botIsEnabled && !enableRedisStatistics) {
-        logger.info(
-            "Bot and Redis statistics are disabled, skipping post creation handling."
-        );
-        return false;
-    }
-
-    if (botIsEnabled && enableRedisStatistics) {
+    if (redisStatisticsEnabled) {
         return false;
     }
 
@@ -1277,6 +1210,15 @@ async function setFlairForUser(
     awardee: string,
     countsAsAward: boolean
 ): Promise<void> {
+    const redisStatisticsSetting = await getEnabledStatus(
+        "enableRedisStatistics"
+    );
+    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+
+    if (redisStatisticsEnabled) {
+        return;
+    }
+
     const settingBaseCSSClass = await settings.get<string>("baseCSSClass");
     const settingBaseFlairTemplate = await settings.get<string>(
         "baseFlairTemplate"
@@ -1534,24 +1476,12 @@ export async function setUserScore(
     newScore: ScoreResult,
     countsAsAward = true
 ): Promise<void> {
-    const enabledSetting = await getEnabledStatus("enableBot");
-    const botIsEnabled = enabledSetting === "enabled";
-    const redisStatisticsEnabled = await getEnabledStatus(
+    const redisStatisticsSetting = await getEnabledStatus(
         "enableRedisStatistics"
     );
-    const enableRedisStatistics = redisStatisticsEnabled === "enabled";
+    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
 
-    if (!botIsEnabled && !enableRedisStatistics) {
-        logger.info(
-            "Bot and Redis statistics are disabled, not updating user score."
-        );
-        return;
-    } else if (botIsEnabled && enableRedisStatistics) {
-        return;
-    } else if (enableRedisStatistics) {
-        logger.info(
-            "Redis statistics are enabled, skipping all application posting logic."
-        );
+    if (redisStatisticsEnabled) {
         return;
     }
 

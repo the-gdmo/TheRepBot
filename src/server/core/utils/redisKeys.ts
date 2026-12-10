@@ -1,4 +1,7 @@
-import { formatMessageOnComment, getTriggers } from "./common-utilities";
+import {
+    formatMessageOnComment,
+    getTriggers,
+} from "./common-utilities";
 import { Comment, reddit, redis, settings, User } from "@devvit/web/server";
 import { logger } from "./logger";
 import {

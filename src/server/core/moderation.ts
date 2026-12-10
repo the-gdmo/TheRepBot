@@ -3,7 +3,8 @@ import { showToast, showForm } from "./request-context";
 import { logger } from "./utils/logger";
 import { reddit, redis } from "@devvit/web/server";
 import type { Context, User } from "@devvit/web/server";
-import type { JsonObject, MenuItemRequest, T1 } from "@devvit/web/shared";
+import type { JsonObject, MenuItemRequest, T1, T3 } from "@devvit/web/shared";
+import { getEnabledStatus } from "./utils/common-utilities";
 
 type JSONObject = Record<string, any>;
 
@@ -170,7 +171,7 @@ export async function getAuthorFromTarget(
     }
 
     try {
-        const post = await reddit.getPostById(targetId as `t3_${string}`);
+        const post = await reddit.getPostById(targetId as T3);
         return post?.authorName ?? null;
     } catch {
         // Neither a comment nor a post could be resolved.
@@ -190,27 +191,15 @@ export async function manualSetFlairManagementFormHandler(
         return;
     }
 
-    const enabled = /^enabled$/i;
-    const disabled = /^disabled$/i;
-
-    if (!disabled.test(value) && !enabled.test(value)) {
-        showToast(context, 'You must enter "enabled" or "disabled"');
-        return;
-    }
-
     const targetId = context.commentId ?? context.postId;
 
     if (!targetId) {
-        showToast(context, "Could not resolve the target user");
         return;
     }
 
     const username = await getAuthorFromTarget(context, targetId);
 
-    if (!username) {
-        showToast(context, "Cannot toggle flair. User may be shadowbanned");
-        return;
-    }
+    if (!username) return;
 
     let user: User | undefined;
 
@@ -225,10 +214,37 @@ export async function manualSetFlairManagementFormHandler(
         return;
     }
 
+    const enabled = /^enabled$/i;
+    const disabled = /^disabled$/i;
     const key = `flairToggle:${user.username}`;
+
     const isCurrentlyDisabled = await redis.exists(key);
     const wantsEnabled = enabled.test(value);
     const wantsDisabled = disabled.test(value);
+
+    const redisStatisticsSetting = await getEnabledStatus(
+        "enableRedisStatistics"
+    );
+    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+
+    if (redisStatisticsEnabled) {
+        if (wantsEnabled) {
+            await redis.del(key);
+        } else {
+            await redis.set(key, "disabled");
+        }
+        return;
+    }
+
+    if (!disabled.test(value) && !enabled.test(value)) {
+        showToast(context, 'You must enter "enabled" or "disabled"');
+        return;
+    }
+
+    if (!username) {
+        showToast(context, "Cannot toggle flair. User may be shadowbanned");
+        return;
+    }
 
     // Check whether the user is already in the requested state.
     if (wantsEnabled && !isCurrentlyDisabled) {

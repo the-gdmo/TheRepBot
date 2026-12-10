@@ -11,7 +11,7 @@ import {
 
 import { logger } from "./logger";
 import { ensurePointsStoreIsSortedSet } from "../clientCore/leaderboard";
-import { shouldMethodOccur } from "../..";
+import { getEnabledStatus } from "./common-utilities";
 
 // -----------------------------------------------------------------------------
 // Configuration
@@ -342,16 +342,23 @@ async function userActive(username: string): Promise<boolean> {
 // -----------------------------------------------------------------------------
 
 export async function cleanupDeletedAccounts(_: unknown): Promise<void> {
-    if (!(await shouldMethodOccur("cleanup-deleted-accounts"))) {
+    const redisStatisticsSetting = await getEnabledStatus(
+        "enableRedisStatistics"
+    );
+    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+
+    if (redisStatisticsEnabled) {
         logger.info(
-            "Cleanup deleted accounts job skipped because bot is disabled."
+            "Deleted-account cleanup skipped because Redis statistics are enabled."
         );
         return;
     }
 
-    const now = Date.now();
-
+    // Repair/initialize the cleanup index before skipping account verification
+    // so its Redis bookkeeping is still captured in statistics-only mode.
     await ensureCleanupLogKey();
+
+    const now = Date.now();
 
     // Read one more entry than the batch size to determine
     // whether another execution is required.
@@ -462,6 +469,26 @@ export async function cleanupDeletedAccounts(_: unknown): Promise<void> {
 // -----------------------------------------------------------------------------
 
 export async function populateCleanupLogAndScheduleCleanup(): Promise<void> {
+    await ensureStringOrMissing(PREVIOUS_CHECK_INTERVAL_KEY);
+
+    const previousInterval = await redis.get(PREVIOUS_CHECK_INTERVAL_KEY);
+
+    const currentInterval = String(DAYS_BETWEEN_CHECKS);
+
+    const intervalChanged = previousInterval !== currentInterval;
+
+    const redisStatisticsSetting = await getEnabledStatus(
+        "enableRedisStatistics"
+    );
+    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+
+    if (redisStatisticsEnabled) {
+        if (intervalChanged) {
+            await redis.set(PREVIOUS_CHECK_INTERVAL_KEY, currentInterval);
+        }
+        return;
+    }
+
     logger.info("Starting cleanup log synchronization");
 
     await ensureCleanupLogKey();
@@ -488,14 +515,6 @@ export async function populateCleanupLogAndScheduleCleanup(): Promise<void> {
     const toRemove = cleanupUsers.filter(
         (username) => !scoreUserSet.has(username)
     );
-
-    await ensureStringOrMissing(PREVIOUS_CHECK_INTERVAL_KEY);
-
-    const previousInterval = await redis.get(PREVIOUS_CHECK_INTERVAL_KEY);
-
-    const currentInterval = String(DAYS_BETWEEN_CHECKS);
-
-    const intervalChanged = previousInterval !== currentInterval;
 
     const now = Date.now();
 

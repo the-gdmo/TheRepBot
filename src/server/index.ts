@@ -23,47 +23,8 @@ import {
     handleValidateTriggerWords,
 } from "./routes/validators";
 import { runUpdateCheckJob } from "./core/clientCore/triggers/handleUpdateCheck";
-import { logger } from "./core/utils/logger";
-import { getEnabledStatus } from "./core/utils/common-utilities";
 
 const application = new Hono();
-
-export async function shouldMethodOccur(
-    funcName: string
-): Promise<boolean> {
-    const enabledSetting = await getEnabledStatus("enableBot");
-    const botIsEnabled = enabledSetting === "enabled";
-    const redisStatisticsEnabled = await getEnabledStatus(
-        "enableRedisStatistics"
-    );
-    const botIsDisabled = enabledSetting === "disabled";
-    const redisStatsEnabled = redisStatisticsEnabled === "enabled";
-    const redisStatsDisabled = redisStatisticsEnabled === "disabled";
-
-    if (botIsEnabled && redisStatsDisabled) {
-        logger.info(
-            `Bot is enabled and Redis statistics are disabled, proceeding with logic`,
-            { funcName }
-        );
-        return true;
-    } else if (botIsEnabled && redisStatsEnabled) {
-        logger.info(`Can't run logic as both bot and redis statistics are enabled`, {
-            funcName,
-        });
-        return false;
-    } else if (botIsDisabled && redisStatsEnabled) {
-        logger.info(`Running redis stats`, {
-            funcName,
-        });
-        return false;
-    } else if (botIsDisabled && redisStatsDisabled) {
-        logger.info(`Cannot run any code as bot and redis statistics are disabled`, {
-            funcName,
-        });
-        return false;
-    }
-    return false;
-}
 
 application.route("/internal/menu", menu);
 application.route("/internal/form", forms);

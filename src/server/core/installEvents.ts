@@ -1,19 +1,23 @@
 import type { Context } from "hono";
 import type { TriggerResponse } from "@devvit/web/shared";
-import { context, redis, scheduler } from "@devvit/web/server";
+import { redis, scheduler } from "@devvit/web/server";
 import { logger } from "./utils/logger";
 import { populateCleanupLogAndScheduleCleanup } from "./utils/cleanupTasks";
 import { ensurePointsStoreIsSortedSet } from "./clientCore/leaderboard";
-import {
-    MOD_DIGEST_CRON,
-    MOD_DIGEST_JOB,
-    MODINFO_CRON,
-    POST_OF_THE_MONTH_CRON,
-    POST_OF_THE_MONTH_JOB,
-    UPDATE_MODINFO_JOB,
-    UPGRADE_NOTIFIER_CRON,
-    UPGRADE_NOTIFIER_JOB,
-} from "./clientCore/constants";
+// import {
+//     MOD_DIGEST_CRON,
+//     MOD_DIGEST_JOB,
+//     LEADERBOARD_CRON,
+//     UPDATE_LEADERBOARD_JOB,
+//     MODINFO_CRON,
+//     POST_OF_THE_MONTH_CRON,
+//     POST_OF_THE_MONTH_JOB,
+//     UPDATE_MODINFO_JOB,
+//     UPGRADE_NOTIFIER_CRON,
+//     UPGRADE_NOTIFIER_JOB,
+//     CLEANUP_JOB,
+//     CLEANUP_CRON,
+// } from "./clientCore/constants";
 
 function jsonResponse(body: TriggerResponse, status = 200 | 500): Response {
     return new Response(JSON.stringify(body), {
@@ -104,35 +108,43 @@ export const onAppUpgrade = async (_: Context): Promise<Response> => {
         await populateCleanupLogAndScheduleCleanup();
 
         logger.info("App-upgrade cleanup scheduling completed");
-        try {
-            await Promise.all([
-                scheduler.runJob({
-                    name: POST_OF_THE_MONTH_JOB,
-                    cron: POST_OF_THE_MONTH_CRON,
-                }),
-                scheduler.runJob({
-                    name: UPDATE_MODINFO_JOB,
-                    cron: MODINFO_CRON,
-                }),
-                scheduler.runJob({
-                    name: UPGRADE_NOTIFIER_JOB,
-                    cron: UPGRADE_NOTIFIER_CRON,
-                }),
-                scheduler.runJob({
-                    name: MOD_DIGEST_JOB,
-                    cron: MOD_DIGEST_CRON,
-                }),
-            ]);
+        // try {
+        //     await Promise.all([
+        //         scheduler.runJob({
+        //             name: POST_OF_THE_MONTH_JOB,
+        //             cron: POST_OF_THE_MONTH_CRON,
+        //         }),
+        //         scheduler.runJob({
+        //             name: UPDATE_MODINFO_JOB,
+        //             cron: MODINFO_CRON,
+        //         }),
+        //         scheduler.runJob({
+        //             name: UPGRADE_NOTIFIER_JOB,
+        //             cron: UPGRADE_NOTIFIER_CRON,
+        //         }),
+        //         scheduler.runJob({
+        //             name: MOD_DIGEST_JOB,
+        //             cron: MOD_DIGEST_CRON,
+        //         }),
+        //         scheduler.runJob({
+        //             name: UPDATE_LEADERBOARD_JOB,
+        //             cron: LEADERBOARD_CRON,
+        //         }),
+        //         scheduler.runJob({
+        //             name: CLEANUP_JOB,
+        //             cron: CLEANUP_CRON,
+        //         }),
+        //     ]);
 
-            logger.info("Jobs added to subreddit", {
-                subreddit: context.subredditName,
-            });
-        } catch (err) {
-            logger.error(`An error occurred adding jobs to subreddit`, {
-                subreddit: context.subredditName,
-                error: err instanceof Error ? err.stack : err,
-            });
-        }
+        //     logger.info("Jobs added to subreddit", {
+        //         subreddit: context.subredditName,
+        //     });
+        // } catch (err) {
+        //     logger.error(`An error occurred adding jobs to subreddit`, {
+        //         subreddit: context.subredditName,
+        //         error: err instanceof Error ? err.stack : err,
+        //     });
+        // }
 
         return jsonResponse({ message: "app upgraded" }, 200);
     } catch (error) {

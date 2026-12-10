@@ -37,14 +37,12 @@ application.post("/internal/triggers/on-comment-create", onCommentCreate);
 application.post("/internal/triggers/on-comment-update", onCommentUpdate);
 application.post("/internal/triggers/on-post-create", onPostCreate);
 
-// Jobs
+// // Jobs
 application.post("/internal/scheduler/upgrade-notifier", runUpdateCheckJob);
 application.post("/internal/scheduler/mod-digest", modDigestJob);
 application.post("/internal/scheduler/update-modinfo", modInfoJob);
-
 application.post("/internal/scheduler/update-leaderboard", updateLeaderboard);
 application.post("/internal/scheduler/cleanup", cleanupDeletedAccounts);
-application.post("/internal/scheduler/cleanup-adhoc", cleanupDeletedAccounts);
 application.post(
     "/internal/scheduler/post-of-the-month",
     addPostOfTheMonthFlair

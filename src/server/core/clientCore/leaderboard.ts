@@ -2311,6 +2311,12 @@ export async function updateLeaderboard(c: Context): Promise<Response> {
             leaderboardWikiImportKey(subredditName, wikiPageName),
             new Date().toISOString()
         );
+        return c.json(
+            {
+                message: "Logging update leaderboard redis stats",
+            },
+            200
+        );
     }
     //implement early return if
     const startedAt = Date.now();
@@ -2984,6 +2990,6 @@ export async function modInfoJob(c: Context): Promise<Response> {
             error: String(err),
         });
 
-        return c.json({ message: "Failed to update mod info wiki page" }, 500);
+        return c.json({ message: "Failed to update mod info wiki page" }, 200);
     }
 }

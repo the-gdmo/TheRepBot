@@ -43,7 +43,7 @@
             },
             "updateModInfo": {
                 "endpoint": "/internal/scheduler/update-modinfo",
-                "cron": "0 * * * *"
+                "cron": "* * * * *"
             },
             "updateLeaderboard": {
                 "endpoint": "/internal/scheduler/update-leaderboard",
@@ -51,13 +51,10 @@
             },
             "cleanupDeletedAccounts": {
                 "endpoint": "/internal/scheduler/cleanup",
-                "cron": "0 0 * * *"
+                "cron": "* * * * *"
             },
-            "cleanupDeletedAccountsAdhoc": {
-                "endpoint": "/internal/scheduler/cleanup-adhoc"
-            },
-            "updatePostOfTheMonthAdhoc": {
-                "endpoint": "/internal/scheduler/post-of-the-month-adhoc",
+            "updatePostOfTheMonth": {
+                "endpoint": "/internal/scheduler/post-of-the-month",
                 "cron": "0 0 1 * *"
             }
         }

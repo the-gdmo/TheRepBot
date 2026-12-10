@@ -5,7 +5,7 @@ import { CLEANUP_LOG_KEY, POINTS_STORE_KEY } from "./redisKeys";
 
 import {
     ADHOC_CLEANUP_JOB,
-    CLEANUP_JOB_CRON,
+    CLEANUP_CRON,
     UPDATE_LEADERBOARD_JOB,
 } from "../clientCore/constants";
 
@@ -260,7 +260,7 @@ async function scheduleNextAdhocCleanup(): Promise<void> {
     const nextCleanupTime = nextEntry.score;
     const nextAdhocTime = nextCleanupTime + 5 * 60 * 1000;
 
-    const nextScheduledTime = CronExpressionParser.parse(CLEANUP_JOB_CRON)
+    const nextScheduledTime = CronExpressionParser.parse(CLEANUP_CRON)
         .next()
         .toDate()
         .getTime();

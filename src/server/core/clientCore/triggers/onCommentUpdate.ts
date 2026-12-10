@@ -25,7 +25,7 @@ export const onCommentUpdate = async (c: Context): Promise<Response> => {
 
         return c.json<TriggerResponse>(
             { message: "CommentUpdate event failed" },
-            200
+            500
         );
     }
 };

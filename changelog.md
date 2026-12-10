@@ -1,6 +1,6 @@
 # Changelog for RepBot
-## 31.7.10
-* Add button to enable or disable the bot (**NOTE: From v31.7.10 on, new or upgraded installations that add this feature must have the "Enable/Disable Bot" set to true to actually work (ie "Enable Bot" selected in the dropdown**))
+## 31.7.11
+* Add button to enable or disable the bot (**NOTE: From v31.7.11 on, new or upgraded installations that add this feature must have the "Enable/Disable Bot" set to true to actually work (ie "Enable Bot" selected in the dropdown**))
 * Add backend method to allow [my developer](https://reddit.com/u/ryry50583583) to check redis storage data without running the rest of the code (running this setting in your own subreddit won't do anything for you if you aren't [my developer](https://reddit.com/u/ryry50583583))
 * Do massive overhaul to settings logic and enforce certain settings to contain content that didn't previously have it
 * Make pinned comments get updated by the bot if "Comment on Moderator, Super Awarder, Legend, or Guardian Replies?" is set to true and displays the ranks of users who have commented (Moderators, Guardians, Legends, Super Awarders in this order top to bottom)

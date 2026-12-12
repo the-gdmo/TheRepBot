@@ -18,7 +18,7 @@ type ScheduleUpdateCheckResponse = {
     message: string;
 };
 
-export const handleUpdateCheckJob = async (c: Context): Promise<Response> => {
+export const handleUpdateCheckJob = async (c: Context) => {
     const redisStatisticsSetting = await getEnabledStatus(
         "enableRedisStatistics"
     );
@@ -64,7 +64,7 @@ export const handleUpdateCheckJob = async (c: Context): Promise<Response> => {
     );
 };
 
-export const runUpdateCheckJob = async (c: Context): Promise<Response> => {
+export const runUpdateCheckJob = async (c: Context) => {
     const redisStatisticsSetting = await getEnabledStatus(
         "enableRedisStatistics"
     );

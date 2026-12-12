@@ -3,7 +3,7 @@ import { OnPostSubmitRequest, TriggerResponse } from "@devvit/web/shared";
 import { Context } from "hono";
 import { handleClientPostCreate } from "./handlePostOrComment";
 
-export const onPostCreate = async (c: Context): Promise<Response> => {
+export const onPostCreate = async (c: Context) => {
     const event = await c.req.json<OnPostSubmitRequest>();
 
     if (!event.post?.id) {

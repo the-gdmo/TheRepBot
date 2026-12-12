@@ -35,23 +35,23 @@
         "tasks": {
             "upgradeNotifier": {
                 "endpoint": "/internal/scheduler/upgrade-notifier",
-                "cron": "* * * * *"
+                "cron": "*/1 * * * *"
             },
             "modDigest": {
                 "endpoint": "/internal/scheduler/mod-digest",
-                "cron": "* * * * *"
+                "cron": "*/1 * * * *"
             },
             "updateModInfo": {
                 "endpoint": "/internal/scheduler/update-modinfo",
-                "cron": "* * * * *"
+                "cron": "*/1 * * * *"
             },
             "updateLeaderboard": {
                 "endpoint": "/internal/scheduler/update-leaderboard",
-                "cron": "* * * * *"
+                "cron": "*/1 * * * *"
             },
             "cleanupDeletedAccounts": {
                 "endpoint": "/internal/scheduler/cleanup",
-                "cron": "* * * * *"
+                "cron": "*/1 * * * *"
             },
             "updatePostOfTheMonth": {
                 "endpoint": "/internal/scheduler/post-of-the-month",

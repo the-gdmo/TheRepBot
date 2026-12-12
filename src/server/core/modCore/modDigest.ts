@@ -99,7 +99,7 @@ function formatTopTen(entries: DigestEntry[]): string {
  */
 
 //TODO: disable this completely if redis stats are enabled
-export async function modDigestJob(c: Context): Promise<Response> {
+export async function modDigestJob(c: Context) {
     const subredditName = context.subredditName;
     const subredditId = context.subredditId;
 

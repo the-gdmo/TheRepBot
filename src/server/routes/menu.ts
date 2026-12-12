@@ -1,4 +1,8 @@
 import { Hono } from "hono";
+import type { Context as HonoContext } from "hono";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
+import { DevvitRouteType } from "devvit-routes-helper";
+import type { MenuRoute } from "./route-types";
 import type { UiResponse, MenuItemRequest } from "@devvit/web/shared";
 import type { Context } from "@devvit/web/server";
 import { redis } from "@devvit/web/server";
@@ -153,3 +157,67 @@ export const getLeaderboardSize = async (): Promise<number> => {
 
     return Number.isFinite(size) && size > 0 ? size : 20;
 };
+
+function forwardMenuRoute(localPath: string) {
+    return async (c: HonoContext) => {
+        const url = new URL(c.req.url);
+        url.pathname = localPath;
+        const response = await menu.fetch(
+            new Request(url, c.req.raw.clone())
+        );
+        const payload = await response.json().catch(() => ({}));
+
+        return c.json<UiResponse>(
+            payload as UiResponse,
+            response.status as ContentfulStatusCode
+        );
+    };
+}
+
+export const menuRoutes: MenuRoute[] = [
+    {
+        type: DevvitRouteType.Menu,
+        path: "/internal/menu/flair-toggle-for-user",
+        handler: forwardMenuRoute("/flair-toggle-for-user"),
+    },
+    {
+        type: DevvitRouteType.Menu,
+        path: "/internal/menu/transfer-wiki",
+        handler: forwardMenuRoute("/transfer-wiki"),
+    },
+    {
+        type: DevvitRouteType.Menu,
+        path: "/internal/menu/remove-post-restriction",
+        handler: forwardMenuRoute("/remove-post-restriction"),
+    },
+    {
+        type: DevvitRouteType.Menu,
+        path: "/internal/menu/check-post-restriction",
+        handler: forwardMenuRoute("/check-post-restriction"),
+    },
+    {
+        type: DevvitRouteType.Menu,
+        path: "/internal/menu/pin-comment",
+        handler: forwardMenuRoute("/pin-comment"),
+    },
+    {
+        type: DevvitRouteType.Menu,
+        path: "/internal/menu/check-flair-toggle",
+        handler: forwardMenuRoute("/check-flair-toggle"),
+    },
+    {
+        type: DevvitRouteType.Menu,
+        path: "/internal/menu/set-points",
+        handler: forwardMenuRoute("/set-points"),
+    },
+    {
+        type: DevvitRouteType.Menu,
+        path: "/internal/menu/set-user-wiki-totals",
+        handler: forwardMenuRoute("/set-user-wiki-totals"),
+    },
+    {
+        type: DevvitRouteType.Menu,
+        path: "/internal/menu/create-post",
+        handler: forwardMenuRoute("/create-post"),
+    },
+];

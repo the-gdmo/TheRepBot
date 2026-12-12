@@ -1,15 +1,28 @@
 import { Hono } from "hono";
+import type { Context as HonoContext } from "hono";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
+import { DevvitRouteType } from "devvit-routes-helper";
+import type { FormRoute } from "./route-types";
 import type { JsonObject, T3, UiResponse } from "@devvit/web/shared";
 import { reddit, redis } from "@devvit/web/server";
 import { POINTS_STORE_KEY } from "../core/utils/redisKeys";
 import {
     createRequestContext,
     toUiResponse,
-    UiCapture,
+    type UiCapture,
 } from "../core/request-context";
 import { logger } from "../core/utils/logger";
 import { manualSetPointsFormHandler } from "../core/utils/mod-utilities";
-import { FormOnSubmitEvent } from "../core/moderation";
+import type { FormOnSubmitEvent } from "../core/moderation";
+import {
+    manualSetFlairManagementFormHandler,
+    manualSetFlairManagementForUserFormHandler,
+    transferWikiFormHandler,
+} from "../core/moderation";
+import {
+    manualSetUserWikiTotalsFormHandler,
+    manualPostRestrictionRemovalHandler,
+} from "../core/utils/mod-utilities";
 import { buildPinnedCommentTextOnLeaderboardPost } from "../core/utils/common-utilities";
 
 type CreatePostFormValues = {
@@ -54,7 +67,10 @@ export async function getFullLeaderboard(): Promise<LeaderboardEntry[]> {
  */
 forms.post("/create-post", async (c) => {
     try {
-        const values = await c.req.json<CreatePostFormValues>();
+        const submission = await c.req.json<{
+            values?: CreatePostFormValues;
+        } & CreatePostFormValues>();
+        const values = submission.values ?? submission;
 
         const subredditName = (await reddit.getCurrentSubreddit())?.name;
 
@@ -163,3 +179,110 @@ forms.post("/set-points", async (c) => {
         );
     }
 });
+
+// Additional configured form-submit handlers. These complete the form map in
+// devvit.json and reuse the existing moderation/business logic.
+async function runFormHandler(
+    c: HonoContext,
+    handler: (event: any, context: any) => Promise<void>
+) {
+    const event = await c.req.json().catch(() => ({}));
+    const capture: UiCapture = {};
+
+    try {
+        const context = await createRequestContext(event, capture);
+        await handler(event, context);
+        return c.json<UiResponse>(toUiResponse(capture), 200);
+    } catch (error) {
+        logger.error("Form submission failed", { error: String(error) });
+        return c.json<UiResponse>(
+            {
+                showToast: {
+                    text: "The form could not be submitted. Check the server logs for details.",
+                    appearance: "neutral",
+                },
+            },
+            500
+        );
+    }
+}
+
+forms.post("/set-user-wiki-totals", (c) =>
+    runFormHandler(c, manualSetUserWikiTotalsFormHandler)
+);
+
+forms.post("/check-flair-toggle", (c) =>
+    runFormHandler(c, manualSetFlairManagementFormHandler)
+);
+
+forms.post("/check-flair-toggle-for-user", (c) =>
+    runFormHandler(c, manualSetFlairManagementForUserFormHandler)
+);
+
+forms.post("/remove-post-restriction", (c) =>
+    runFormHandler(c, manualPostRestrictionRemovalHandler)
+);
+
+forms.post("/transfer-wiki", (c) =>
+    runFormHandler(c, transferWikiFormHandler)
+);
+
+function forwardFormRoute(localPath: string) {
+    return async (c: HonoContext) => {
+        const url = new URL(c.req.url);
+        url.pathname = localPath;
+        const response = await forms.fetch(
+            new Request(url, c.req.raw.clone())
+        );
+        const payload = await response.json().catch(() => ({}));
+        return c.json<UiResponse>(
+            payload as UiResponse,
+            response.status as ContentfulStatusCode
+        );
+    };
+}
+
+export const formRoutes: FormRoute[] = [
+    {
+        type: DevvitRouteType.Form,
+        path: "/internal/form/create-post",
+        formName: "post-create-form",
+        handler: forwardFormRoute("/create-post"),
+    },
+    {
+        type: DevvitRouteType.Form,
+        path: "/internal/form/set-points",
+        formName: "manualSetPointsForm",
+        handler: forwardFormRoute("/set-points"),
+    },
+    {
+        type: DevvitRouteType.Form,
+        path: "/internal/form/set-user-wiki-totals",
+        formName: "manualSetUserWikiTotalsForm",
+        handler: forwardFormRoute("/set-user-wiki-totals"),
+    },
+    {
+        type: DevvitRouteType.Form,
+        path: "/internal/form/check-flair-toggle",
+        formName: "manualSetFlairManagementForm",
+        handler: forwardFormRoute("/check-flair-toggle"),
+    },
+    {
+        type: DevvitRouteType.Form,
+        path: "/internal/form/check-flair-toggle-for-user",
+        formName: "manualSetFlairManagementForUserForm",
+        handler: forwardFormRoute("/check-flair-toggle-for-user"),
+    },
+    {
+        type: DevvitRouteType.Form,
+        path: "/internal/form/remove-post-restriction",
+        formName: "manualPostRestrictionRemovalForm",
+        handler: forwardFormRoute("/remove-post-restriction"),
+    },
+    {
+        type: DevvitRouteType.Form,
+        path: "/internal/form/transfer-wiki",
+        formName: "transferWikiForm",
+        handler: forwardFormRoute("/transfer-wiki"),
+    },
+];

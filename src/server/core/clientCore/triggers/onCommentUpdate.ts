@@ -1,9 +1,13 @@
-import { OnCommentUpdateRequest, TriggerResponse } from "@devvit/web/shared";
-import { Context } from "hono";
+
+import type {
+    OnCommentUpdateRequest,
+    TriggerResponse,
+} from "@devvit/web/shared";
+import type { Context } from "hono";
 import { handleClientCommentUpdate } from "./handlePostOrComment";
 import { logger } from "../../utils/logger";
 
-export const onCommentUpdate = async (c: Context): Promise<Response> => {
+export const onCommentUpdate = async (c: Context) => {
     try {
         const event = await c.req.json<OnCommentUpdateRequest>();
 

@@ -1,4 +1,4 @@
-import { settings, reddit, redis, WikiPage } from "@devvit/web/server";
+﻿import { settings, reddit, redis, WikiPage } from "@devvit/web/server";
 import pluralize from "pluralize";
 import { logger } from "../utils/logger";
 import { POINTS_STORE_KEY } from "../utils/redisKeys";
@@ -2255,7 +2255,30 @@ export async function getCanonicalLeaderboardScores(
 }
 
 // Figure out how to make this properly update page permissions
-export async function updateLeaderboard(c: Context): Promise<Response> {
+export async function updateLeaderboard(c: Context) {
+    const startedAt = Date.now();
+    let step = "initialization";
+    let stepStartedAt = Date.now();
+
+    const startStep = (
+        name: string,
+        details: Record<string, unknown> = {}
+    ): void => {
+        step = name;
+        stepStartedAt = Date.now();
+
+        logger.info(`🏁 Leaderboard: START - ${name}`, {
+            ...details,
+        });
+    };
+
+    const completeStep = (details: Record<string, unknown> = {}): void => {
+        logger.info(`✅ Leaderboard: COMPLETE - ${step}`, {
+            durationMs: Date.now() - stepStartedAt,
+            ...details,
+        });
+    };
+
     const readSetting = async <T>(key: string): Promise<T | undefined> => {
         startStep(`loading setting: ${key}`, { key });
 
@@ -2319,29 +2342,6 @@ export async function updateLeaderboard(c: Context): Promise<Response> {
         );
     }
     //implement early return if
-    const startedAt = Date.now();
-    let step = "initialization";
-    let stepStartedAt = Date.now();
-
-    const startStep = (
-        name: string,
-        details: Record<string, unknown> = {}
-    ): void => {
-        step = name;
-        stepStartedAt = Date.now();
-
-        logger.info(`🏁 Leaderboard: START - ${name}`, {
-            ...details,
-        });
-    };
-
-    const completeStep = (details: Record<string, unknown> = {}): void => {
-        logger.info(`✅ Leaderboard: COMPLETE - ${step}`, {
-            durationMs: Date.now() - stepStartedAt,
-            ...details,
-        });
-    };
-
     try {
         logger.info("🏆 Starting leaderboard update", {
             timestamp: new Date().toISOString(),
@@ -2937,7 +2937,7 @@ export function modInfoTemplate(subredditName: string): string {
     );
 }
 
-export async function modInfoJob(c: Context): Promise<Response> {
+export async function modInfoJob(c: Context) {
     const subreddit = await reddit.getCurrentSubreddit();
     const subredditName = subreddit.name;
     const safeWiki = new SafeWikiClient(reddit);

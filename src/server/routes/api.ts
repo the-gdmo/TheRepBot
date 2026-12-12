@@ -1,4 +1,7 @@
 import { Hono } from 'hono';
+import type { Context } from 'hono';
+import { DevvitRouteType } from "devvit-routes-helper";
+import type { ApiRoute, ExternalEndpointRoute } from "./route-types";
 import { context, reddit, redis, settings } from '@devvit/web/server';
 import type { LeaderboardData, ApiResponse, LeaderboardEntry } from '../../shared/api';
 import { POINTS_STORE_KEY } from '../core/utils/redisKeys';
@@ -46,3 +49,23 @@ api.get('/getLeaderboard', async (c) => {
         return c.json<ApiResponse<undefined>>({ status: 'error', message: errorMessage }, 400);
     }
 });
+
+function forwardApiRoute(localPath: string) {
+    return (c: Context) => {
+        const url = new URL(c.req.url);
+        url.pathname = localPath;
+        return api.fetch(new Request(url, c.req.raw.clone()));
+    };
+}
+
+export const apiRoutes: ApiRoute[] = [
+    {
+        type: DevvitRouteType.Api,
+        path: "/api/getLeaderboard",
+        method: "GET",
+        handler: forwardApiRoute("/getLeaderboard"),
+    },
+];
+
+// This app currently declares no Devvit externalEndpoints in devvit.json.
+export const externalEndpointRoutes: ExternalEndpointRoute[] = [];

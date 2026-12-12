@@ -1,11 +1,12 @@
-import { OnCommentCreateRequest, TriggerResponse } from "@devvit/web/shared";
-import { Context } from "hono";
+
+import type { OnCommentCreateRequest, TriggerResponse } from "@devvit/web/shared";
+import type { Context } from "hono";
 import { commentOnModSuperAwarderLegendOrGuardianReply } from "./legend";
 import { handleClientCommentCreate } from "./handlePostOrComment";
 import { logger } from "../../utils/logger";
 import { getEnabledStatus } from "../../utils/common-utilities";
 
-export const onCommentCreate = async (c: Context): Promise<Response> => {
+export const onCommentCreate = async (c: Context) => {
     const event = await c.req.json<OnCommentCreateRequest>();
 
     if (!event.comment?.id) {
@@ -27,6 +28,7 @@ export const onCommentCreate = async (c: Context): Promise<Response> => {
             commentId: event.comment.id,
             permalink: event.comment.permalink,
         });
+
         return c.json<TriggerResponse>(
             { message: "CommentCreate event recorded for Redis statistics" },
             200

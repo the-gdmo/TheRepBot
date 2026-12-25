@@ -1,7 +1,7 @@
 {
   "private": true,
   "name": "therepbot",
-  "version": "31.7.15",
+  "version": "31.7.16",
   "license": "BSD-3-Clause",
   "type": "module",
   "scripts": {

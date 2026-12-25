@@ -138,13 +138,7 @@
                     "enableBot": {
                         "type": "boolean",
                         "label": "Enable/Disable Bot",
-                        "defaultValue": false
-                    },
-                    "enableRedisStatistics": {
-                        "type": "boolean",
-                        "label": "Enable Redis Statistics",
-                        "helpText": "Do not enable unless you are the developer. This is for debugging purposes only",
-                        "defaultValue": false
+                        "defaultValue": true
                     }
                 }
             },
@@ -1131,6 +1125,18 @@
                         "label": "Upgrade notifications",
                         "helpText": "Receive a message when a new version of RepBot is released",
                         "defaultValue": true
+                    }
+                }
+            },
+            "group_developerSettings": {
+                "type": "group",
+                "label": "Developer Settings",
+                "fields": {
+                    "enableRedisStatistics": {
+                        "type": "boolean",
+                        "label": "Enable Redis Statistics",
+                        "helpText": "Do not enable unless you are the developer. This is for debugging purposes only",
+                        "defaultValue": false
                     }
                 }
             }

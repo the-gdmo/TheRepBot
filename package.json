@@ -9,7 +9,7 @@
     "patch": "npm run type-check && npm run build &&  devvit publish --public --bump patch",
     "minor": "npm run type-check && npm run build && devvit publish --public --bump minor",
     "major": "npm run type-check && npm run build && devvit publish --public --bump major",
-    "dev": "npm run type-check && npm run build && devvit playtest therepbot",
+    "dev": "npm run type-check && npm run build && devvit playtest",
     "lint": "eslint 'src/**/*.{ts,tsx}'",
     "login": "devvit login",
     "prettier": "prettier --write .",

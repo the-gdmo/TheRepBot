@@ -1,5 +1,5 @@
 # Changelog for RepBot
-## 31.7.15
+## 31.7.16
 * Update to latest devvit version
 * Make the "Enable/Disable Bot" and "Enable Redis Statistics" sliding boolean bars instead of dropdowns
 ## 31.7.13

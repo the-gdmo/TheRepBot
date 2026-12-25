@@ -138,15 +138,13 @@
                     "enableBot": {
                         "type": "boolean",
                         "label": "Enable/Disable Bot",
-                        "defaultValue": false,
-                        "validationEndpoint": "/internal/validators/select-field-has-option-chosen"
+                        "defaultValue": false
                     },
                     "enableRedisStatistics": {
                         "type": "boolean",
                         "label": "Enable Redis Statistics",
                         "helpText": "Do not enable unless you are the developer. This is for debugging purposes only",
-                        "defaultValue": false,
-                        "validationEndpoint": "/internal/validators/select-field-has-option-chosen"
+                        "defaultValue": false
                     }
                 }
             },

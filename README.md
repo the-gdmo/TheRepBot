@@ -54,7 +54,7 @@ If the application is removed from a subreddit, all data is deleted although the
 
 Shoutout to [Beach-Brews](https://reddit.com/u/beach-brews) for helping me transition from Blocks to Web in v24.0.0
 
-Some assistance from [u/Find_The_Sniper](https://reddit.com/u/Find_The_Sniper) in forming v31.7.11
+Some assistance from [u/Find_The_Sniper](https://reddit.com/u/Find_The_Sniper) in forming v31.7.13
 
 ## About
 
@@ -65,8 +65,13 @@ NOTE: If you remove the app from your subreddit, it will delete all user specifi
 * NOTE: If you have a leaderboard post on your subreddit currently from v28.0.0, I cannot guaranteee that the v31.7.0+ leaderboard will carry over. There is a fair chance you will have to make a new post via `[RepBot] - Create Leaderboard` in the subreddit-level mod/burger menu
 
 # Latest Changes
-## 31.7.11
-* Add button to enable or disable the bot (**NOTE: From v31.7.11 on, new or upgraded installations that add this feature must have the "Enable/Disable Bot" set to true to actually work (ie "Enable Bot" selected in the dropdown**))
+## 31.7.15
+* Update to latest devvit version
+* Make the "Enable/Disable Bot" and "Enable Redis Statistics" sliding boolean bars instead of dropdowns
+## 31.7.13
+* NOTE: From this version on, you will have to manually enable the bot. This is mainly because the bot automatically has settings to send messages (some by dm, some by comment) by default. This can be edited with the dropdowns below the settings.
+* Add button to enable or disable the bot (**NOTE: From v31.7.13 on, new or upgraded installations that add this feature must have the "Enable/Disable Bot" set to "Enabled" to actually work (ie "Enable Bot" selected in the dropdown**))
+* If both "Enable Redis Statistics" and "Enable/Disable Bot" are set to "Enabled" status, redis statistics will be prioritized and the bot will not function how you would expect
 * Add backend method to allow [my developer](https://reddit.com/u/ryry50583583) to check redis storage data without running the rest of the code (running this setting in your own subreddit won't do anything for you if you aren't [my developer](https://reddit.com/u/ryry50583583))
 * Do massive overhaul to settings logic and enforce certain settings to contain content that didn't previously have it
 * Make pinned comments get updated by the bot if "Comment on Moderator, Super Awarder, Legend, or Guardian Replies?" is set to true and displays the ranks of users who have commented (Moderators, Guardians, Legends, Super Awarders in this order top to bottom)
@@ -74,12 +79,5 @@ NOTE: If you remove the app from your subreddit, it will delete all user specifi
 * Users who receive "Legend Threshold" amount of awards become a legend and get a special flair
 * Make custom leaderboard post fully interactable on all devices (previous was too large to fit)
 * Slightly modify colors on custom leaderboard post
-## 31.7.9
-* Bring back the ability to see bot responses
-* Make all events work properly
-## 31.7.8
-* Fix custom leaderboard post to be viewable on (hopefully) all devices without scrolling (checked an iphone 12 and s26 ultra and it works fine there)
-* Fix flair formatting `symbol` placeholder (previous called the point name by accident)
-* Make flair formatting placeholders case-insensitive and work properly
 
 For older versions, please see the [full changelog](https://github.com/the-gdmo/therepbot/blob/main/changelog.md).

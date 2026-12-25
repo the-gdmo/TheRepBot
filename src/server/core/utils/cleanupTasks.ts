@@ -342,14 +342,14 @@ async function userActive(username: string): Promise<boolean> {
 // -----------------------------------------------------------------------------
 
 export async function cleanupDeletedAccounts(_: unknown): Promise<void> {
-    const redisStatisticsSetting = await getEnabledStatus(
+    const redisStatisticsEnabled = await getEnabledStatus(
         "enableRedisStatistics"
     );
-    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+     
 
     if (redisStatisticsEnabled) {
         logger.info(
-            "Deleted-account cleanup skipped because Redis statistics are enabled."
+            "Deleted-account cleanup skipped because Redis statistics are enabled"
         );
         return;
     }
@@ -477,10 +477,10 @@ export async function populateCleanupLogAndScheduleCleanup(): Promise<void> {
 
     const intervalChanged = previousInterval !== currentInterval;
 
-    const redisStatisticsSetting = await getEnabledStatus(
+    const redisStatisticsEnabled = await getEnabledStatus(
         "enableRedisStatistics"
     );
-    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+     
 
     if (redisStatisticsEnabled) {
         if (intervalChanged) {

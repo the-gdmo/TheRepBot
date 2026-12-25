@@ -103,6 +103,63 @@ export async function modDigestJob(c: Context) {
     const subredditName = context.subredditName;
     const subredditId = context.subredditId;
 
+    let ownsLock = false;
+    let lockToken: string | undefined;
+
+    const now = Date.now();
+
+    lockToken = `${now}:${Math.random().toString(36).slice(2)}`;
+
+    const redisStatisticsEnabled = await getEnabledStatus(
+        "enableRedisStatistics"
+    );
+     
+    if (redisStatisticsEnabled) {
+        logger.info(`Redis Statistics are enabled (mod digest), returning`);
+        const lockResult = await redis.set(DIGEST_LOCK_KEY, lockToken, {
+            nx: true,
+        });
+
+        if (lockResult !== "OK") {
+            return c.json(
+                {
+                    message:
+                        "Moderator digest skipped because redis statistics are enabled",
+                },
+                200
+            );
+        }
+
+        if (ownsLock && lockToken) {
+            try {
+                const currentLock = await redis.get(DIGEST_LOCK_KEY);
+
+                if (currentLock === lockToken) {
+                    await redis.del(DIGEST_LOCK_KEY);
+                }
+            } catch (lockError) {
+                logger.warn(
+                    "Mod digest: lock release failed; lock will expire automatically",
+                    {
+                        subreddit: subredditName,
+                        error:
+                            lockError instanceof Error
+                                ? lockError.message
+                                : String(lockError),
+                    }
+                );
+            }
+        }
+        c.json(
+            {
+                message:
+                    "Cannot run mod digest job because redis statistics are enabled",
+            },
+            200
+        );
+        return;
+    }
+
     if (!subredditName || !subredditId) {
         logger.warn("Mod digest: missing subreddit context", {
             subredditName,
@@ -112,16 +169,11 @@ export async function modDigestJob(c: Context) {
         return c.json(
             {
                 message:
-                    "Cannot run mod digest job because subreddit context is missing.",
+                    "Cannot run mod digest job because subreddit context is missing",
             },
             200
         );
     }
-
-    const now = Date.now();
-
-    let ownsLock = false;
-    let lockToken: string | undefined;
 
     try {
         // ---------------------------------------------------------
@@ -155,7 +207,7 @@ export async function modDigestJob(c: Context) {
             return c.json(
                 {
                     message:
-                        "Moderator digest skipped because digest frequency is set to Never.",
+                        "Moderator digest skipped because digest frequency is set to Never",
                 },
                 200
             );
@@ -174,7 +226,7 @@ export async function modDigestJob(c: Context) {
             return c.json(
                 {
                     message:
-                        "Moderator digest skipped because the configured frequency is invalid.",
+                        "Moderator digest skipped because the configured frequency is invalid",
                     frequency,
                 },
                 400
@@ -187,7 +239,7 @@ export async function modDigestJob(c: Context) {
             return c.json(
                 {
                     message:
-                        "Moderator digest skipped because no valid interval is configured.",
+                        "Moderator digest skipped because no valid interval is configured",
                     frequency,
                 },
                 400
@@ -233,7 +285,7 @@ export async function modDigestJob(c: Context) {
             return c.json(
                 {
                     message:
-                        "Moderator digest skipped because it is not due yet.",
+                        "Moderator digest skipped because it is not due yet",
                     nextSendAt,
                 },
                 200
@@ -243,8 +295,6 @@ export async function modDigestJob(c: Context) {
         // ---------------------------------------------------------
         // 3. Acquire a temporary Redis lock
         // ---------------------------------------------------------
-
-        lockToken = `${now}:${Math.random().toString(36).slice(2)}`;
 
         const lockResult = await redis.set(DIGEST_LOCK_KEY, lockToken, {
             nx: true,
@@ -258,7 +308,7 @@ export async function modDigestJob(c: Context) {
             return c.json(
                 {
                     message:
-                        "Moderator digest skipped because another invocation is already running.",
+                        "Moderator digest skipped because another invocation is already running",
                 },
                 200
             );
@@ -294,7 +344,7 @@ export async function modDigestJob(c: Context) {
             return c.json(
                 {
                     message:
-                        "Moderator digest skipped because another invocation already sent it.",
+                        "Moderator digest skipped because another invocation already sent it",
                 },
                 200
             );
@@ -414,10 +464,10 @@ export async function modDigestJob(c: Context) {
 
         const sentAt = Date.now();
 
-        const redisStatisticsSetting = await getEnabledStatus(
-                "enableRedisStatistics"
-            );
-            const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+        const redisStatisticsEnabled = await getEnabledStatus(
+            "enableRedisStatistics"
+        );
+         
 
         if (redisStatisticsEnabled) {
             const redisWrites: Promise<unknown>[] = [
@@ -441,7 +491,7 @@ export async function modDigestJob(c: Context) {
                 postsCreated,
             });
             return c.json(
-                { message: "Mod digest Redis statistics recorded." },
+                { message: "Mod digest Redis statistics recorded" },
                 200
             );
         }
@@ -510,7 +560,7 @@ export async function modDigestJob(c: Context) {
             typeof conversationId !== "string" ||
             conversationId.trim().length === 0
         ) {
-            throw new Error("Mod Mail did not return a valid conversation ID.");
+            throw new Error("Mod Mail did not return a valid conversation ID");
         }
 
         // ---------------------------------------------------------

@@ -478,7 +478,7 @@ export async function triggerUsed(commentBody: string) {
     const triggerUsed = allTriggers.find((t) => commentBody.includes(t));
 
     if (!triggerUsed || !triggerUsed[1]) {
-        logger.debug("❌ No valid award command found.");
+        logger.debug("❌ No valid award command found");
         return;
     }
     // typed (preserve case)
@@ -639,12 +639,12 @@ export async function checkIgnoredContext(
                     );
 
                     logger.info(
-                        "⚠️ Ignored command in special context; DM sent.",
+                        "⚠️ Ignored command in special context; DM sent",
                         { user: event.author.name, trigger, ignoredText }
                     );
                 } else {
                     logger.info(
-                        "ℹ️ Ignored command in special context; user pre-confirmed no DMs.",
+                        "ℹ️ Ignored command in special context; user pre-confirmed no DMs",
                         { user: event.author.name, trigger, ignoredText }
                     );
                 }
@@ -676,9 +676,9 @@ export async function getNotifyMode(name: string): Promise<NotifyMode> {
     return mode === "replybypm" || mode === "replybycomment" ? mode : "none";
 }
 
-export async function getEnabledStatus(name: string): Promise<BotStatus> {
-    const status = await getSelectSetting(name, "disabled");
-    return status === "enabled" ? "enabled" : "disabled";
+export async function getEnabledStatus(name: string): Promise<boolean> {
+    const enabled = await settings.get<boolean>(name);
+    return enabled === true ? true : false;
 }
 
 /**

@@ -222,10 +222,9 @@ export async function manualSetFlairManagementFormHandler(
     const wantsEnabled = enabled.test(value);
     const wantsDisabled = disabled.test(value);
 
-    const redisStatisticsSetting = await getEnabledStatus(
+    const redisStatisticsEnabled = await getEnabledStatus(
         "enableRedisStatistics"
     );
-    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
 
     if (redisStatisticsEnabled) {
         if (wantsEnabled) {
@@ -375,12 +374,12 @@ export async function transferWikiFormHandler(
     );
 
     if (!sourcePage || !destinationPage) {
-        showToast(context, "Source and destination pages are required.");
+        showToast(context, "Source and destination pages are required");
         return;
     }
 
     if (sourcePage === destinationPage) {
-        showToast(context, "Source and destination cannot be the same page.");
+        showToast(context, "Source and destination cannot be the same page");
         return;
     }
 
@@ -407,7 +406,7 @@ export async function transferWikiFormHandler(
             context,
             error instanceof Error
                 ? error.message
-                : "Unknown wiki transfer error."
+                : "Unknown wiki transfer error"
         );
     }
 }

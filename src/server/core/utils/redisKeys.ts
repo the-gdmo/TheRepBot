@@ -18,7 +18,7 @@ export const POINTS_STORE_KEY = "thanksPointsStore";
 export const CLEANUP_LOG_KEY = "cleanupStore";
 
 const AUTO_SUPERUSER_TEMPLATE_DEFAULT =
-    "Hello {awardee},\n\nNow that you have reached {threshold} points you can now award points yourself, even if normal users do not have permission to. Please use the command `{command}` if you'd like to do this.";
+    "Hello {awardee},\n\nNow that you have reached {threshold} points you can now award points yourself, even if normal users do not have permission to. Please use the command `{command}` if you'd like to do this";
 
 export class CommentTriggerContext {
     private _awarder: string | undefined = undefined;

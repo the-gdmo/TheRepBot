@@ -1,24 +1,9 @@
 import type { Context } from "hono";
 import type { TriggerResponse } from "@devvit/web/shared";
-import { redis, /*scheduler*/ } from "@devvit/web/server";
+import { redis, scheduler, ScheduledActionManager } from "@devvit/web/server";
 import { logger } from "./utils/logger";
 import { populateCleanupLogAndScheduleCleanup } from "./utils/cleanupTasks";
 import { ensurePointsStoreIsSortedSet } from "./clientCore/leaderboard";
-// import {
-//     CLEANUP_CRON,
-//     CLEANUP_JOB,
-//     LEADERBOARD_CRON,
-//     MOD_DIGEST_CRON,
-//     MOD_DIGEST_JOB,
-//     MODINFO_CRON,
-//     POST_OF_THE_MONTH_CRON,
-//     POST_OF_THE_MONTH_JOB,
-//     UPDATE_LEADERBOARD_JOB,
-//     UPDATE_MODINFO_JOB,
-//     UPGRADE_NOTIFIER_CRON,
-//     UPGRADE_NOTIFIER_JOB,
-// } from "./clientCore/constants";
-
 // Hono's c.json() returns the typed response expected by Devvit trigger routes.
 export const onAppInstall = async (c: Context) => {
     logger.info("App install triggered");
@@ -52,10 +37,6 @@ export const onAppInstall = async (c: Context) => {
 export const onAppUpgrade = async (c: Context) => {
     logger.info("App upgrade triggered");
 
-    let totalJobs = 0;
-    let canceledJobs = 0;
-    let failedJobs = 0;
-
     try {
         // Repair the reputation store before canceling existing jobs.
         await ensurePointsStoreIsSortedSet();
@@ -67,77 +48,57 @@ export const onAppUpgrade = async (c: Context) => {
             logger.info("Install date saved");
         }
 
-        // const allJobs = await scheduler.listJobs();
-        // totalJobs = allJobs.length;
+        // Older releases created recurring jobs with scheduler.runJob(). Those
+        // USER-managed jobs survive deployments. The current app declares its
+        // recurring schedules in devvit.json, which Devvit manages separately.
+        // Remove only legacy USER-managed cron jobs so they do not duplicate the
+        // config-managed schedules or consume the recurring-action quota. Keep
+        // one-off jobs (including pending cleanup work) intact.
+        const userManagedJobs = await scheduler.listJobs([
+            ScheduledActionManager.USER,
+        ]);
+        const legacyRecurringJobs = userManagedJobs.filter(
+            (job) => "cron" in job
+        );
 
-        // logger.info("Starting app-upgrade job cleanup", { totalJobs });
+        const cancellationResults = await Promise.allSettled(
+            legacyRecurringJobs.map((job) => scheduler.cancelJob(job.id))
+        );
+        const cancellationFailures = cancellationResults.flatMap(
+            (result, index) =>
+                result.status === "rejected"
+                    ? [
+                          {
+                              jobName:
+                                  legacyRecurringJobs[index]?.name ?? "unknown",
+                              jobId:
+                                  legacyRecurringJobs[index]?.id ?? "unknown",
+                              error: String(result.reason),
+                          },
+                      ]
+                    : []
+        );
 
-        // const results = await Promise.allSettled(
-        //     allJobs.map((job) => scheduler.cancelJob(job.id))
-        // );
+        logger.info("Legacy recurring scheduler cleanup completed", {
+            userManagedJobs: userManagedJobs.length,
+            legacyRecurringJobs: legacyRecurringJobs.length,
+            canceledJobs:
+                cancellationResults.length - cancellationFailures.length,
+            failedJobs: cancellationFailures.length,
+        });
 
-        // const failures: Array<{ jobId: string; error: string }> = [];
-
-        // results.forEach((result, index) => {
-        //     if (result.status === "fulfilled") {
-        //         canceledJobs++;
-        //     } else {
-        //         failedJobs++;
-        //         failures.push({
-        //             jobId: String(allJobs[index]?.id ?? "unknown"),
-        //             error: String(result.reason),
-        //         });
-        //     }
-        // });
-
-        // logger.info("App-upgrade job cancellation completed", {
-        //     totalJobs,
-        //     canceledJobs,
-        //     failedJobs,
-        // });
-
-        // if (failures.length > 0) {
-        //     logger.error("Some scheduled jobs could not be canceled", {
-        //         failures,
-        //     });
-        // }
+        if (cancellationFailures.length > 0) {
+            logger.error("Some legacy recurring jobs could not be canceled", {
+                cancellationFailures,
+            });
+            throw new Error(
+                `Could not cancel ${cancellationFailures.length} legacy recurring scheduler job(s)`
+            );
+        }
 
         await populateCleanupLogAndScheduleCleanup();
 
         logger.info("App-upgrade cleanup scheduling completed");
-
-        // The upgrade cleanup above cancels every existing scheduled job.
-        // Re-register all recurring jobs declared in devvit.json afterwards.
-        // const recurringJobs = [
-        //     { name: UPGRADE_NOTIFIER_JOB, cron: UPGRADE_NOTIFIER_CRON },
-        //     { name: MOD_DIGEST_JOB, cron: MOD_DIGEST_CRON },
-        //     { name: UPDATE_MODINFO_JOB, cron: MODINFO_CRON },
-        //     { name: UPDATE_LEADERBOARD_JOB, cron: LEADERBOARD_CRON },
-        //     { name: CLEANUP_JOB, cron: CLEANUP_CRON },
-        //     { name: POST_OF_THE_MONTH_JOB, cron: POST_OF_THE_MONTH_CRON },
-        // ];
-
-        // const scheduleResults = await Promise.allSettled(
-        //     recurringJobs.map((job) => scheduler.runJob(job))
-        // );
-        // const schedulingFailures = scheduleResults.flatMap((result, index) =>
-        //     result.status === "rejected"
-        //         ? [{
-        //             jobName: recurringJobs[index]?.name ?? "unknown",
-        //             error: String(result.reason),
-        //         }]
-        //         : []
-        // );
-
-        // if (schedulingFailures.length > 0) {
-        //     logger.error("Some recurring jobs could not be re-registered", {
-        //         schedulingFailures,
-        //     });
-        // } else {
-        //     logger.info("All recurring jobs were re-registered", {
-        //         jobs: recurringJobs.map((job) => job.name),
-        //     });
-        // }
 
         const response: TriggerResponse = {
             message: "app upgraded",
@@ -150,9 +111,6 @@ export const onAppUpgrade = async (c: Context) => {
                 error instanceof Error
                     ? { message: error.message, stack: error.stack }
                     : String(error),
-            totalJobs,
-            canceledJobs,
-            failedJobs,
         });
 
         const response: TriggerResponse = {

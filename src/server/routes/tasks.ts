@@ -4,10 +4,7 @@ import type { TaskResponse } from "@devvit/web/server";
 import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { runUpdateCheckJob } from "../core/clientCore/triggers/handleUpdateCheck";
-import {
-    modInfoJob,
-    updateLeaderboard,
-} from "../core/clientCore/leaderboard";
+import { modInfoJob, updateLeaderboard } from "../core/clientCore/leaderboard";
 import { modDigestJob } from "../core/modCore/modDigest";
 import { addPostOfTheMonthFlair } from "../core/modCore/postOfTheMonth";
 import { cleanupDeletedAccounts } from "../core/utils/cleanupTasks";
@@ -25,7 +22,10 @@ function taskHandler(handler: TaskHandler) {
             const result = await handler(c);
 
             if (result instanceof Response) {
-                const payload = await result.clone().json().catch(() => ({}));
+                const payload = await result
+                    .clone()
+                    .json()
+                    .catch(() => ({}));
                 return c.json<TaskResponse>(
                     payload as TaskResponse,
                     result.status as ContentfulStatusCode
@@ -69,9 +69,7 @@ export const taskRoutes: TaskRoute[] = [
         type: DevvitRouteType.Task,
         jobName: "cleanupDeletedAccounts",
         path: "/internal/scheduler/cleanup",
-        handler: taskHandler(async (c) => {
-            await cleanupDeletedAccounts(c);
-        }),
+        handler: taskHandler(cleanupDeletedAccounts),
     },
     {
         type: DevvitRouteType.Task,

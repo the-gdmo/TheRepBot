@@ -19,10 +19,10 @@ type ScheduleUpdateCheckResponse = {
 };
 
 export const handleUpdateCheckJob = async (c: Context) => {
-    const redisStatisticsSetting = await getEnabledStatus(
+    const redisStatisticsEnabled = await getEnabledStatus(
         "enableRedisStatistics"
     );
-    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+     
 
     if (redisStatisticsEnabled) {
         const jobs = await scheduler.listJobs();
@@ -65,10 +65,10 @@ export const handleUpdateCheckJob = async (c: Context) => {
 };
 
 export const runUpdateCheckJob = async (c: Context) => {
-    const redisStatisticsSetting = await getEnabledStatus(
+    const redisStatisticsEnabled = await getEnabledStatus(
         "enableRedisStatistics"
     );
-    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+     
     if (redisStatisticsEnabled) {
         return c.json(
             {

@@ -452,7 +452,7 @@ export async function ensurePointsStoreIsSortedSet(): Promise<void> {
                 `Cannot safely convert ${POINTS_STORE_KEY} from Redis type ` +
                     `"${currentType}" to zset: its legacy format is unknown and ` +
                     "the configured leaderboard wiki could not be read. " +
-                    "The original Redis key was left untouched."
+                    "The original Redis key was left untouched"
             );
         }
 
@@ -2256,10 +2256,6 @@ export async function getCanonicalLeaderboardScores(
 
 // Figure out how to make this properly update page permissions
 export async function updateLeaderboard(c: Context) {
-    const startedAt = Date.now();
-    let step = "initialization";
-    let stepStartedAt = Date.now();
-
     const startStep = (
         name: string,
         details: Record<string, unknown> = {}
@@ -2320,20 +2316,22 @@ export async function updateLeaderboard(c: Context) {
         }
     };
 
-    const redisStatisticsSetting = await getEnabledStatus(
-        "enableRedisStatistics"
-    );
-    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
     const settingLeaderboardName = await readSetting<string>("leaderboardName");
     const currentSubreddit = await reddit.getCurrentSubreddit();
     const subredditName = currentSubreddit?.name;
     const wikiPageName = settingLeaderboardName || "leaderboard";
+
+    const redisStatisticsEnabled = await getEnabledStatus(
+        "enableRedisStatistics"
+    );
+     
 
     if (redisStatisticsEnabled) {
         await redis.set(
             leaderboardWikiImportKey(subredditName, wikiPageName),
             new Date().toISOString()
         );
+        logger.info(`Redis statistics enabled (update leaderboard), returning`);
         return c.json(
             {
                 message: "Logging update leaderboard redis stats",
@@ -2341,6 +2339,11 @@ export async function updateLeaderboard(c: Context) {
             200
         );
     }
+
+    const startedAt = Date.now();
+    let step = "initialization";
+    let stepStartedAt = Date.now();
+
     //implement early return if
     try {
         logger.info("🏆 Starting leaderboard update", {
@@ -2439,12 +2442,12 @@ export async function updateLeaderboard(c: Context) {
         const mode = leaderboardMode;
 
         if (!mode || mode === "off") {
-            logger.info("⏭️ Leaderboard mode is off. Update skipped.", {
+            logger.info("⏭️ Leaderboard mode is off. Update skipped", {
                 leaderboardMode,
                 durationMs: Date.now() - startedAt,
             });
 
-            return c.json("Leaderboard mode is off — skipping update.", 200);
+            return c.json("Leaderboard mode is off — skipping update", 200);
         }
 
         // ---------------------------------------------------------
@@ -2552,7 +2555,7 @@ export async function updateLeaderboard(c: Context) {
                 })
                 .join("\n");
         } else {
-            wikiContents += "No users have been awarded yet.";
+            wikiContents += "No users have been awarded yet";
         }
 
         wikiContents += `\n\nThe leaderboard shows the top ${leaderboardSize.toLocaleString(
@@ -2576,7 +2579,7 @@ export async function updateLeaderboard(c: Context) {
             }
         }
 
-        wikiContents += ".";
+        wikiContents += "";
 
         logger.info("📝 Leaderboard markdown generated", {
             characters: wikiContents.length,
@@ -2702,7 +2705,7 @@ export async function updateLeaderboard(c: Context) {
 
         //     default:
         //         logger.warn(
-        //             "⚠️ Unknown leaderboard mode. Defaulting to mod only.",
+        //             "⚠️ Unknown leaderboard mode. Defaulting to mod only",
         //             {
         //                 mode,
         //             }
@@ -2859,7 +2862,7 @@ export async function updateLeaderboard(c: Context) {
         //     completeStep();
         // } else {
         //     logger.info(
-        //         "🔐 Leaderboard wiki permissions already correct. No update required.",
+        //         "🔐 Leaderboard wiki permissions already correct. No update required",
         //         {
         //             wikiPageName,
         //             currentPermLevel,

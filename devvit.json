@@ -35,23 +35,23 @@
         "tasks": {
             "upgradeNotifier": {
                 "endpoint": "/internal/scheduler/upgrade-notifier",
-                "cron": "*/1 * * * *"
+                "cron": "* * * * *"
             },
             "modDigest": {
                 "endpoint": "/internal/scheduler/mod-digest",
-                "cron": "*/1 * * * *"
+                "cron": "* * * * *"
             },
             "updateModInfo": {
                 "endpoint": "/internal/scheduler/update-modinfo",
-                "cron": "*/1 * * * *"
+                "cron": "* * * * *"
             },
             "updateLeaderboard": {
                 "endpoint": "/internal/scheduler/update-leaderboard",
-                "cron": "*/1 * * * *"
+                "cron": "* * * * *"
             },
             "cleanupDeletedAccounts": {
                 "endpoint": "/internal/scheduler/cleanup",
-                "cron": "*/1 * * * *"
+                "cron": "* * * * *"
             },
             "updatePostOfTheMonth": {
                 "endpoint": "/internal/scheduler/post-of-the-month",
@@ -136,36 +136,16 @@
                 "helpText": "If both are enabled, the bot will not be able to execute code",
                 "fields": {
                     "enableBot": {
-                        "type": "select",
+                        "type": "boolean",
                         "label": "Enable/Disable Bot",
-                        "options": [
-                            {
-                                "label": "Enabled",
-                                "value": "enabled"
-                            },
-                            {
-                                "label": "Disabled",
-                                "value": "disabled"
-                            }
-                        ],
-                        "defaultValue": "disabled",
+                        "defaultValue": false,
                         "validationEndpoint": "/internal/validators/select-field-has-option-chosen"
                     },
                     "enableRedisStatistics": {
-                        "type": "select",
+                        "type": "boolean",
                         "label": "Enable Redis Statistics",
-                        "helpText": "Do not enable unless you are the developer. This is for debugging purposes only.",
-                        "options": [
-                            {
-                                "label": "Enabled (For Testing Purposes Only)",
-                                "value": "enabled"
-                            },
-                            {
-                                "label": "Disabled",
-                                "value": "disabled"
-                            }
-                        ],
-                        "defaultValue": "disabled",
+                        "helpText": "Do not enable unless you are the developer. This is for debugging purposes only",
+                        "defaultValue": false,
                         "validationEndpoint": "/internal/validators/select-field-has-option-chosen"
                     }
                 }
@@ -192,14 +172,14 @@
                         "label": "Initial Post Restriction Message (All placeholders allow single or double curly braces)",
                         "helpText": "Sent on initial post. Required even if not used. Placeholders Supported: requirement, name, commandsWithOr, commandsWithAnd, markdownGuide, subreddit, helpPage, discord",
                         "validationEndpoint": "/internal/validators/string-or-paragraph-field-contains-text",
-                        "defaultValue": "***ATTENTION to OP:*** You must award at least {requirement} {name}s by replying to the successful comments. Valid command(s) are {commandsWithAnd}. Failure to do so may result in a ban.\n\n*To hide text, write it like this: `>!Text goes here!<` = >!Text goes here!<. [Reddit Markdown Guide]({markdownGuide})*."
+                        "defaultValue": "***ATTENTION to OP:*** You must award at least {requirement} {name}s by replying to comments. Valid command(s) are {commandsWithAnd}."
                     },
                     "subsequentPostRestrictionMessage": {
                         "type": "paragraph",
                         "label": "Subsequent Post Restriction Message (All placeholders allow single or double curly braces)",
                         "helpText": "Required even if not used. Message to send users when they try to post while restricted from posting. Placeholders supported: permalink, title, name, commandsWithOr, commandsWithAnd, helpPage",
                         "validationEndpoint": "/internal/validators/string-or-paragraph-field-contains-text",
-                        "defaultValue": "***ATTENTION to OP:*** You must award {name}s by replying to the successful comments. Before you can create new posts, you must award **{requirement}** {name}s to users who respond on [{title}]({permalink})."
+                        "defaultValue": "***ATTENTION to OP:*** You must award {name}s by replying to comments. Valid command(s) are {commandsWithAnd}. Before you can create new posts, you must award **{requirement}** {name}s to users who respond on your most recent valid post: [{title}]({permalink})."
                     },
                     "notifyOnRestrictionLifted": {
                         "type": "select",
@@ -890,7 +870,7 @@
                         "type": "paragraph",
                         "label": "Unrestricted Posting Message (All placeholders allow single or double curly braces)",
                         "validationEndpoint": "/internal/validators/string-or-paragraph-field-contains-text",
-                        "defaultValue": "***ATTENTION to OP:*** Please award {name}s by replying to successful comments. Valid command(s) are {commandsWithAnd}.\n\nFailure to do so may result in a ban.\n\n*To hide text, write it like this: `>!Text goes here!<` = >!Text goes here!<. [Reddit Markdown Guide]({markdownGuide})*."
+                        "defaultValue": "***ATTENTION to OP:*** Please award {name}s by replying to successful comments. Valid command(s) are {commandsWithAnd}."
                     },
                     "notifyOnSelfAward": {
                         "type": "select",

@@ -18,10 +18,10 @@ export const onCommentCreate = async (c: Context) => {
 
     await handleClientCommentCreate(event);
 
-    const redisStatisticsSetting = await getEnabledStatus(
+    const redisStatisticsEnabled = await getEnabledStatus(
         "enableRedisStatistics"
     );
-    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+     
 
     if (redisStatisticsEnabled) {
         logger.info("CommentCreate event processed for Redis statistics", {

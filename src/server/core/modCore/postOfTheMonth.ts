@@ -6,10 +6,10 @@ import { getEnabledStatus } from "../utils/common-utilities";
 export async function addPostOfTheMonthFlair(
     c: Context
 ): Promise<Response | undefined> {
-    const redisStatisticsSetting = await getEnabledStatus(
+    const redisStatisticsEnabled = await getEnabledStatus(
         "enableRedisStatistics"
     );
-    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+     
 
     if (redisStatisticsEnabled) {
         return c.json(

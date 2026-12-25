@@ -96,10 +96,10 @@ export async function handleClientPostCreate(event: OnPostSubmitRequest) {
         author: event.author.name,
     });
 
-    const redisStatisticsSetting = await getEnabledStatus(
+    const redisStatisticsEnabled = await getEnabledStatus(
         "enableRedisStatistics"
     );
-    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+     
 
     if (redisStatisticsEnabled) {
         const authorName = event.author.name;
@@ -133,9 +133,9 @@ export async function handleClientPostCreate(event: OnPostSubmitRequest) {
     // Count every submitted post, including posts from system accounts. Keep
     // this before the Redis-statistics-only exit so the digest remains current.
     const botEnabled = await getEnabledStatus("enableBot");
-    const botIsEnabled = botEnabled === "enabled";
+     
 
-    if (botIsEnabled) {
+    if (botEnabled) {
         try {
             await recordDigestPost();
         } catch (error) {
@@ -296,14 +296,14 @@ export async function handleClientCommentCreate(event: OnCommentCreateRequest) {
     const triggerUsed = findCommandInBody(commentBody, await getTriggers());
 
     if (!triggerUsed) {
-        logger.debug("❌ No valid award command found.");
+        logger.debug("❌ No valid award command found");
         return;
     }
 
-    const redisStatisticsSetting = await getEnabledStatus(
+    const redisStatisticsEnabled = await getEnabledStatus(
         "enableRedisStatistics"
     );
-    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+     
 
     if (redisStatisticsEnabled) {
         const handledKey = `commentCommandHandled:${event.comment.id}`;
@@ -411,14 +411,14 @@ export async function handleClientCommentUpdate(event: OnCommentUpdateRequest) {
     const triggerUsed = findCommandInBody(commentBody, await getTriggers());
 
     if (!triggerUsed) {
-        logger.debug("❌ No valid award command found.");
+        logger.debug("❌ No valid award command found");
         return;
     }
 
-    const redisStatisticsSetting = await getEnabledStatus(
+    const redisStatisticsEnabled = await getEnabledStatus(
         "enableRedisStatistics"
     );
-    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+     
 
     if (redisStatisticsEnabled) {
         const handledKey = `commentCommandHandled:${event.comment.id}`;
@@ -797,10 +797,10 @@ export async function executeUserCommand(
         return false;
     }
 
-    const redisStatisticsSetting = await getEnabledStatus(
+    const redisStatisticsEnabled = await getEnabledStatus(
         "enableRedisStatistics"
     );
-    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+     
 
     if (redisStatisticsEnabled) {
         const handledKey = `commentCommandHandled:${event.comment.id}`;
@@ -1175,10 +1175,10 @@ export async function executeModCommand(
     trigger: string,
     commentTriggerContext: CommentTriggerContext
 ): Promise<boolean> {
-    const redisStatisticsSetting = await getEnabledStatus(
+    const redisStatisticsEnabled = await getEnabledStatus(
         "enableRedisStatistics"
     );
-    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+     
 
     if (redisStatisticsEnabled) {
         return false;
@@ -1210,10 +1210,10 @@ async function setFlairForUser(
     awardee: string,
     countsAsAward: boolean
 ): Promise<void> {
-    const redisStatisticsSetting = await getEnabledStatus(
+    const redisStatisticsEnabled = await getEnabledStatus(
         "enableRedisStatistics"
     );
-    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+     
 
     if (redisStatisticsEnabled) {
         return;
@@ -1476,10 +1476,10 @@ export async function setUserScore(
     newScore: ScoreResult,
     countsAsAward = true
 ): Promise<void> {
-    const redisStatisticsSetting = await getEnabledStatus(
+    const redisStatisticsEnabled = await getEnabledStatus(
         "enableRedisStatistics"
     );
-    const redisStatisticsEnabled = redisStatisticsSetting === "enabled";
+     
 
     if (redisStatisticsEnabled) {
         return;
@@ -1659,7 +1659,7 @@ export async function selfAwardAttemptLogic(
         commentId: event.comment.id,
     });
 
-    logger.debug("❌ User tried to award themselves.");
+    logger.debug("❌ User tried to award themselves");
     return true;
 }
 export async function replyToUser(

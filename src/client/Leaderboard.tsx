@@ -41,7 +41,7 @@ export const Leaderboard = () => {
                     await response.json();
                 if (result.status !== "ok" || !result.data) {
                     throw new Error(
-                        result.message || "Could not load leaderboard data."
+                        result.message || "Could not load leaderboard data"
                     );
                 }
                 setData(result.data);
@@ -53,7 +53,7 @@ export const Leaderboard = () => {
                 setError(
                     caught instanceof Error
                         ? caught.message
-                        : "Something went wrong while loading the leaderboard."
+                        : "Something went wrong while loading the leaderboard"
                 );
             } finally {
                 if (!controller.signal.aborted) setLoading(false);
@@ -97,7 +97,7 @@ export const Leaderboard = () => {
     const seeMyPosition = useCallback(() => {
         if (!currentUsername) {
             setPositionMessage(
-                "We couldn't identify your Reddit account. Make sure you're signed in, then refresh the leaderboard."
+                "We couldn't identify your Reddit account. Make sure you're signed in, then refresh the leaderboard"
             );
             return;
         }

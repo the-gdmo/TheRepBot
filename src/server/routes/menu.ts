@@ -68,7 +68,7 @@ for (const [path, handler] of Object.entries(menuHandlers)) {
             return c.json<UiResponse>(
                 {
                     showToast: {
-                        text: "The moderator action could not be completed.",
+                        text: "The moderator action could not be completed",
                         appearance: "neutral",
                     },
                 },
@@ -96,7 +96,7 @@ menu.post("/transfer-wiki", async (c) => {
         return c.json<UiResponse>(
             {
                 showToast: {
-                    text: "Unable to open the transfer wiki form.",
+                    text: "Unable to open the transfer wiki form",
                     appearance: "neutral",
                 },
             },

@@ -143,7 +143,7 @@ forms.post("/create-post", async (c) => {
 
         const response: UiResponse = {
             showToast: {
-                text: "Failed to create leaderboard post. Check the server logs for details.",
+                text: "Failed to create leaderboard post. Check the server logs for details",
                 appearance: "neutral",
             },
         };
@@ -198,7 +198,7 @@ async function runFormHandler(
         return c.json<UiResponse>(
             {
                 showToast: {
-                    text: "The form could not be submitted. Check the server logs for details.",
+                    text: "The form could not be submitted. Check the server logs for details",
                     appearance: "neutral",
                 },
             },

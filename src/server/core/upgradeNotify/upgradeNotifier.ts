@@ -1,4 +1,3 @@
-
 import {
     context,
     Context,
@@ -26,10 +25,7 @@ export async function getNewVersionInfo(
     let wikiPage: WikiPage;
 
     try {
-        wikiPage = await reddit.getWikiPage(
-            UPDATE_SUBREDDIT,
-            UPDATE_WIKI_PAGE
-        );
+        wikiPage = await reddit.getWikiPage(UPDATE_SUBREDDIT, UPDATE_WIKI_PAGE);
 
         if (!wikiPage) {
             await reddit.createWikiPage({
@@ -59,7 +55,30 @@ export async function getNewVersionInfo(
         return;
     }
 
-    const updates = JSON.parse(wikiPage.content) as AppUpdate[];
+    let parsedUpdates: unknown;
+
+    try {
+        parsedUpdates = JSON.parse(wikiPage.content);
+    } catch (err) {
+        logger.error("Update Checker: Invalid JSON in wiki page", {
+            error: String(err),
+        });
+        return;
+    }
+
+    // Support both a single update object and an array of updates.
+    const updates: AppUpdate[] = Array.isArray(parsedUpdates)
+        ? parsedUpdates
+        : parsedUpdates &&
+          typeof parsedUpdates === "object" &&
+          "appname" in parsedUpdates
+        ? [parsedUpdates as AppUpdate]
+        : [];
+
+    if (updates.length === 0) {
+        logger.info("Update Checker: No valid updates found");
+        return;
+    }
 
     const updatesForThisApp = updates.filter(
         (update) => update.appname === context.appSlug
@@ -87,6 +106,11 @@ export async function getNewVersionInfo(
         logger.error("Update Checker: Failed to find update after filtering", {
             appSlug: context.appSlug,
         });
+        return;
+    }
+
+    if (!update.version || !Array.isArray(update.whatsNewBullets)) {
+        logger.error("Update Checker: Invalid update format", { update });
         return;
     }
 
@@ -144,7 +168,7 @@ export async function checkForUpdates(): Promise<void> {
         }
 
         const message: json2md.DataObject[] = [
-            { p: "A new version of RepBot is available to install." },
+            { p: "A new version of RepBot is available to install" },
         ];
 
         if (update.whatsNewBullets.length > 0) {

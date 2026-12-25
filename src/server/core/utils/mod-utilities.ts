@@ -440,7 +440,7 @@ export async function manualSetPointsFormHandler(
         if (!awarder) {
             showToast(
                 context,
-                "Cannot set score manually because the moderator could not be identified."
+                "Cannot set score manually because the moderator could not be identified"
             );
             return;
         }
@@ -478,7 +478,7 @@ export async function manualSetPointsFormHandler(
 
         showToast(
             context,
-            "Failed to update the user's score. Check the server logs."
+            "Failed to update the user's score. Check the server logs"
         );
     }
 }
@@ -540,7 +540,7 @@ export async function manualPostRestrictionRemovalHandler(
 
     if (!context.postId) {
         showToast(context, "Unable to identify the post to update");
-        logger.error("No postId in context for restriction removal.");
+        logger.error("No postId in context for restriction removal");
         return;
     }
 
